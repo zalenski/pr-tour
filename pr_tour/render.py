@@ -38,13 +38,15 @@ def _compress_ranges(numbers: set[int]) -> list[list[int]]:
     return ranges
 
 
-def _public_file(file: dict) -> dict:
+def _public_file(file: dict, summaries: dict[str, str]) -> dict:
+    path = file["old"] if file["deleted"] else file["new"]
     return {
         "old": file["old"],
         "new": file["new"],
         "lines": _compress_ranges(file["new_lines"]),
         "binary": file["binary"],
         "deleted": file["deleted"],
+        "summary": summaries.get(path),
     }
 
 
@@ -85,7 +87,7 @@ def build_payload(diff_text: str, markdown: str, range_spec: str, output_format:
         "intro": document["intro"],
         "introRefs": document["introRefs"],
         "sections": document["sections"],
-        "files": [_public_file(file) for file in files],
+        "files": [_public_file(file, document["fileSummaries"]) for file in files],
         "diff": diff_text,
         "warnings": warning_lines(document),
     }

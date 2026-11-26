@@ -181,6 +181,14 @@
   }
   .walk-back:hover { background: #0550ae; }
   .d2h-file-header .walk-backs { margin-right: 8px; }
+  .diff-file-summary {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
   tr.walk-hit > td { box-shadow: inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }
   tr.walk-hit-start > td { box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.2); }
   tr.walk-hit-end > td { box-shadow: inset 0 -2px 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }

@@ -128,6 +128,12 @@ class CliTests(unittest.TestCase):
                         "",
                         "`src/NewName.java:3`",
                         "",
+                        "## File summaries",
+                        "",
+                        "- `src/Demo.java` Clarifies the demo text.",
+                        "- `src/Gone.java` Removes the obsolete demo.",
+                        "- `src/NewName.java` Renames the sample.",
+                        "",
                     ]
                 ),
                 encoding="utf-8",
@@ -161,6 +167,15 @@ class CliTests(unittest.TestCase):
             self.assertIsNotNone(match)
             payload = json.loads(match.group(1))
             self.assertEqual(payload["outputFormat"], "line-by-line")
+            self.assertEqual(len(payload["sections"]), 3)
+            self.assertEqual(
+                {file["old"] if file["deleted"] else file["new"]: file["summary"] for file in payload["files"]},
+                {
+                    "src/Demo.java": "Clarifies the demo text.",
+                    "src/Gone.java": "Removes the obsolete demo.",
+                    "src/NewName.java": "Renames the sample.",
+                },
+            )
             self.assertIn("line 10 changed", payload["diff"])
             intro = payload["introRefs"][0]
             self.assertEqual(intro["raw"], "src/Demo.java:11")

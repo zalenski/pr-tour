@@ -30,6 +30,11 @@ Rendering opens the viewer by default. Use that behavior when the user asks to s
 
 One or two paragraphs on what changed and why. No line citations are required here.
 
+## File summaries
+
+- `path/to/File.java` Keeps continuation lines.
+- `path/to/Other.java` Passes the new parser options.
+
 ## Section title
 
 `path/to/File.java:120-140`
@@ -42,7 +47,8 @@ Explain this slice of the change. A section may cite more than one place. Put ea
 ```
 
 - The first `#` heading is the title. It is not a reviewed section.
-- Every `##` heading is a section. The viewer adds the reviewed checkbox. Do not write `- [ ]`.
+- Under `## File summaries`, state the main change in each file in one short plain-text sentence. Leave implementation details for the walkthrough. Start each bullet with the exact repository path in backticks. Use the new path for a rename and the old path for a deletion. Summaries appear only below file headers in the diff pane.
+- The other `##` headings become walkthrough sections with a reviewed checkbox. Do not write `- [ ]`.
 - Use `###` if you need a subheading inside a section. Do not use a second `#`.
 - Keep each section to one idea. Prefer several short sections over one long one.
 - Markdown such as lists, `inline code`, fenced code, and links is fine.

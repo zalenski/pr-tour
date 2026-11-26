@@ -602,6 +602,19 @@ function bindFiles(fileList) {
   return bound;
 }
 
+function addFileSummary(wrapper, summary) {
+  if (!wrapper || !summary) {
+    return;
+  }
+  var header = wrapper.querySelector(".d2h-file-header");
+  if (header) {
+    var paragraph = document.createElement("p");
+    paragraph.className = "diff-file-summary";
+    paragraph.textContent = summary;
+    header.after(paragraph);
+  }
+}
+
 function annotate(section) {
   var warnings = [];
   var buttons = section.el ? section.el.querySelectorAll(".ref-link") : [];
@@ -1025,6 +1038,7 @@ function main() {
   var i;
   lineMaps = [];
   for (i = 0; i < (DATA.files || []).length; i += 1) {
+    addFileSummary(wrappers[i], DATA.files[i].summary);
     lineMaps.push(wrappers[i] ? indexWrapper(wrappers[i]) : new Map());
   }
   for (i = 0; i < sections.length; i += 1) {

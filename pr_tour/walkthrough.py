@@ -10,6 +10,7 @@ _FENCE_RE = re.compile(r"^ {0,3}```")
 _H1_RE = re.compile(r"^ {0,3}#\s+(.*)$")
 _H2_RE = re.compile(r"^ {0,3}##\s+(.*)$")
 _CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+_FILE_SUMMARY_RE = re.compile(r"-\s+`([^`]+)`\s+(\S.*)")
 _TRAILING_HASHES_RE = re.compile(r"\s+#+\s*$")
 
 
@@ -112,9 +113,18 @@ def parse_walkthrough(markdown: str, paths: set[str]) -> dict:
     intro = "\n".join(intro_lines).strip("\n")
     used: set[str] = set()
     sections: list[dict] = []
+    file_summaries: dict[str, str] = {}
     for position, (start, name) in enumerate(section_at):
         end = section_at[position + 1][0] if position + 1 < len(section_at) else len(lines)
         body = "\n".join(lines[start + 1 : end]).strip("\n")
+        if name == "File summaries":
+            entries = [_FILE_SUMMARY_RE.fullmatch(line.strip()) for line in body.splitlines() if line.strip()]
+            if entries and all(entries):
+                for entry in entries:
+                    path, summary = entry.groups()
+                    if path in paths:
+                        file_summaries[path] = summary
+                continue
         base = _slugify(name)
         slug = base
         suffix = 2
@@ -134,5 +144,6 @@ def parse_walkthrough(markdown: str, paths: set[str]) -> dict:
         "title": title or "Diff walkthrough",
         "intro": intro,
         "introRefs": extract_refs(intro, paths),
+        "fileSummaries": file_summaries,
         "sections": sections,
     }
