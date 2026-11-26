@@ -53,7 +53,7 @@ Uncheck a section to review it again, or click **Clear review marks** beside the
 
 ## Walkthrough format
 
-The notes are Markdown. Start with a `#` title. Each `##` heading, except the optional file summaries block, is a section with its own reviewed checkbox. Open each section with a one- or two-sentence summary, then show the diff citations and details.
+Write the walkthrough in Markdown. Readers can review it section by section and click citations to jump straight to the relevant change.
 
 ```markdown
 ## Parser change
@@ -65,7 +65,7 @@ The new parser keeps continuation lines.
 An indented line is appended to the current entry.
 ```
 
-`src/Parser.java:120` is a single line. A code span that is exactly a path from the diff, with no line numbers, jumps to that file. Line numbers are the line numbers in the file *after* the change (the right-hand side), and the end line is inclusive. Only lines that appear in the diff can be highlighted: added lines, and unchanged lines within three lines of a change.
+Cite a file path to jump to the whole file, or include new-side line numbers to highlight specific lines in the diff. The [walkthrough prompt](WALKTHROUGH_PROMPT.md) has the full format.
 
 Add a `## File summaries` block to show one short sentence below each file header in the diff pane.
 

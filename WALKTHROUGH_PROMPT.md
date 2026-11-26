@@ -28,7 +28,7 @@ Rendering opens the viewer by default. Use that behavior when the user asks to s
 ```markdown
 # Short title
 
-In one or two sentences, explain what the PR changes and why it matters. Introduce implementation details in the sections as they become relevant.
+Open with one or two sentences explaining what the PR changes and why it matters. Then add brief context if it helps readers follow the whole walkthrough, such as how the pieces fit together or a constraint that applies across sections. Explain details specific to a change in its section.
 
 ## File summaries
 
