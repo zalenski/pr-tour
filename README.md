@@ -43,6 +43,8 @@ Add the `pr-tour` checkout directory to the agent shell's `PATH`. Start the agen
 
 `pr-tour prompt` prints [WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) from any working directory. Replace `main...HEAD` with the range you want to review. For a file-only or headless run, add `--no-open` and ask for the generated HTML path.
 
+For a *Winnie-the-Pooh*-inspired tour, ask for a light storybook touch in the chapter headings, like “In which a newline causes rather a lot of trouble.” The rest can be warm and conversational while staying focused on the change.
+
 ## Review progress
 
 When you regenerate a walkthrough with the same range and section headings, a section stays checked if its citations still point to the same hunk content. A change to an added, removed, or context line anywhere in a cited hunk reopens that section. A whole-file citation tracks the file's entire patch. The first time you regenerate with this version, sections checked by older viewers start unchecked.

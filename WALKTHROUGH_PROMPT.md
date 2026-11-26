@@ -28,7 +28,7 @@ Rendering opens the viewer by default. Use that behavior when the user asks to s
 ```markdown
 # Short title
 
-One or two paragraphs on what changed and why. No line citations are required here.
+In one or two sentences, explain what the PR changes and why it matters. Introduce implementation details in the sections as they become relevant.
 
 ## File summaries
 
@@ -96,4 +96,8 @@ Deleted files have no new-side lines. Describe the deletion in prose, or cite th
 
 ## Tone
 
-Describe what the code does after the change, and why the diff is shaped that way. Quote identifiers from the diff. Do not restate every changed line. Skip files that do not help the reader.
+Introduce details in the order the reader needs them. Explain what the code does and why in short paragraphs. Use identifiers from the diff where they clarify the explanation, and skip changes that do not help the reader follow the PR.
+
+Use plain, descriptive headings by default. If the reader wants a *Winnie-the-Pooh*-inspired tour, give the `##` walkthrough headings a light storybook cadence. “In which…” (or “Där…” in Swedish) is one option. Let the change supply the joke.
+
+Keep the title and prose natural and focused on the change. A little warmth is welcome. Save the storybook flourishes for the chapter headings. Keep file summaries short and direct.
