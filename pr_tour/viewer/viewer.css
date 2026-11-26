@@ -36,12 +36,14 @@
   .product { font-weight: 600; white-space: nowrap; }
   .range-chip {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 6px;
     padding: 2px 8px;
-    max-width: 48vw;
+    max-width: 55vw;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -181,6 +183,35 @@
   }
   .walk-back:hover { background: #0550ae; }
   .d2h-file-header .walk-backs { margin-right: 8px; }
+  #diff .d2h-file-header {
+    height: auto;
+    min-height: 44px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  #diff .d2h-file-header .d2h-file-name-wrapper { min-width: 0; }
+  #diff .d2h-file-header .d2h-file-name {
+    padding: 3px 7px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--canvas);
+    font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .copy-path {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .copy-path:hover { background: var(--blue-soft); }
   .diff-file-summary {
     margin: 0;
     padding: 8px 12px;
@@ -196,7 +227,8 @@
   .d2h-file-wrapper.walk-file-focus > .d2h-file-header {
     box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.12);
   }
-  .ref-link:focus-visible, .walk-back:focus-visible, .walk-jump:focus-visible, .walk-reviewed:focus-visible {
+  .ref-link:focus-visible, .walk-back:focus-visible, .walk-jump:focus-visible,
+  .walk-reviewed:focus-visible, .copy-path:focus-visible {
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }

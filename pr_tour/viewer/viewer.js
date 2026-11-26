@@ -615,6 +615,35 @@ function addFileSummary(wrapper, summary) {
   }
 }
 
+function addCopyPath(wrapper, file) {
+  var header = wrapper && wrapper.querySelector(".d2h-file-header");
+  var path = file.deleted ? file.old : file.new;
+  if (!header || !path || path === "/dev/null") {
+    return;
+  }
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "copy-path";
+  button.textContent = "Copy path";
+  button.title = path;
+  button.setAttribute("aria-label", "Copy path: " + path);
+  var reset;
+  button.addEventListener("click", async function () {
+    try {
+      await navigator.clipboard.writeText(path);
+    } catch {
+      window.prompt("Copy file path", path);
+      return;
+    }
+    button.textContent = "Copied";
+    clearTimeout(reset);
+    reset = setTimeout(function () {
+      button.textContent = "Copy path";
+    }, 1500);
+  });
+  header.appendChild(button);
+}
+
 function annotate(section) {
   var warnings = [];
   var buttons = section.el ? section.el.querySelectorAll(".ref-link") : [];
@@ -1027,10 +1056,11 @@ function bindPaneDivider() {
 
 function main() {
   bindPaneDivider();
-  document.title = DATA.title || "Diff walkthrough";
+  var label = DATA.rangeLabel || DATA.range;
+  document.title = label ? (DATA.title + " — " + label) : DATA.title;
   var chip = document.getElementById("range-chip");
-  chip.textContent = DATA.range || "";
-  chip.title = DATA.range || "";
+  chip.textContent = label || "";
+  chip.title = DATA.range && DATA.range !== label ? label + "\n" + DATA.range : label || "";
   document.getElementById("clear-reviewed").addEventListener("click", clearReviewed);
   renderWalk();
   drawDiff();
@@ -1038,6 +1068,7 @@ function main() {
   var i;
   lineMaps = [];
   for (i = 0; i < (DATA.files || []).length; i += 1) {
+    addCopyPath(wrappers[i], DATA.files[i]);
     addFileSummary(wrappers[i], DATA.files[i].summary);
     lineMaps.push(wrappers[i] ? indexWrapper(wrappers[i]) : new Map());
   }

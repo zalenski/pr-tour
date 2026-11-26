@@ -67,12 +67,18 @@ def _strip_ab_prefix(path: str) -> str:
 def _split_diff_paths(line: str) -> tuple[str, str] | None:
     if line.startswith("diff --cc ") or line.startswith("diff --combined "):
         rest = line.split(" ", 2)[2]
-        token, _ = _parse_git_path_token(rest, 0)
+        token = _parse_git_path_token(rest, 0)[0] if rest.startswith('"') else rest
         path = _strip_ab_prefix(token)
         return path, path
     if not line.startswith("diff --git "):
         return None
     rest = line[len("diff --git ") :]
+    # Git leaves spaces unquoted. A same-path header splits exactly in the middle.
+    midpoint = len(rest) // 2
+    if rest.startswith("a/") and rest[midpoint:midpoint + 3] == " b/":
+        old, new = rest[:midpoint], rest[midpoint + 1:]
+        if old[2:] == new[2:]:
+            return old[2:], new[2:]
     old, index = _parse_git_path_token(rest, 0)
     if index < len(rest) and rest[index] == " ":
         index += 1
@@ -82,7 +88,7 @@ def _split_diff_paths(line: str) -> tuple[str, str] | None:
 
 def _parse_file_header_path(line: str) -> str:
     rest = line[4:].split("\t", 1)[0]
-    token, _ = _parse_git_path_token(rest, 0)
+    token = _parse_git_path_token(rest, 0)[0] if rest.startswith('"') else rest
     return _strip_ab_prefix(token)
 
 
@@ -128,6 +134,12 @@ def parse_unified_diff(diff_text: str) -> list[dict]:
             new_line = None
             continue
         if current["binary"]:
+            continue
+        if new_line is None and line.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            _, direction, path = line.split(" ", 2)
+            if path.startswith('"'):
+                path, _ = _parse_git_path_token(path, 0)
+            current["old" if direction == "from" else "new"] = path
             continue
         if new_line is None and line.startswith("--- "):
             current["old"] = _parse_file_header_path(line)

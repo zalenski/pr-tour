@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 import webbrowser
@@ -28,7 +29,7 @@ def git_diff(repo: Path, range_spec: str) -> str:
         detail = probe.stderr.strip() or f"not a git repository: {repo}"
         die(detail)
     proc = subprocess.run(
-        ["git", "-C", str(repo), "diff", "--no-color", "--no-ext-diff", "-U3", range_spec],
+        ["git", "-C", str(repo), "diff", "--no-color", "--no-ext-diff", "--no-relative", "-U3", range_spec],
         capture_output=True,
         text=True,
         errors="replace",
@@ -37,6 +38,35 @@ def git_diff(repo: Path, range_spec: str) -> str:
         detail = proc.stderr.strip() or "git diff failed"
         die(detail)
     return proc.stdout
+
+
+def describe_revision(repo: Path, revision: str) -> str:
+    git = ["git", "-C", str(repo)]
+    symbolic = subprocess.run(
+        git + ["rev-parse", "--symbolic-full-name", "--verify", "--end-of-options", revision],
+        capture_output=True, text=True, errors="replace",
+    )
+    name = symbolic.stdout.strip() if symbolic.returncode == 0 else ""
+    if not name:
+        exact = subprocess.run(
+            git + ["describe", "--all", "--exact-match", "--", revision],
+            capture_output=True, text=True, errors="replace",
+        )
+        name = exact.stdout.strip() if exact.returncode == 0 else ""
+    if not name and revision == "HEAD":
+        detached = subprocess.run(
+            git + ["rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+        )
+        name = detached.stdout.strip() if detached.returncode == 0 else ""
+    return re.sub(r"^(?:refs/)?(?:heads|remotes|tags)/", "", name) or revision
+
+
+def diff_label(repo: Path, range_spec: str) -> str:
+    parts = re.split(r"(\.{2,3})", range_spec, maxsplit=1)
+    if len(parts) == 1:
+        return describe_revision(repo, range_spec)
+    left, separator, right = parts
+    return f"{describe_revision(repo, left or 'HEAD')} {separator} {describe_revision(repo, right or 'HEAD')}"
 
 
 def open_browser(path: Path) -> None:
@@ -129,9 +159,11 @@ def main(argv: list[str] | None = None) -> None:
         markdown = walkthrough_path.read_text(encoding="utf-8")
     except OSError as exc:
         die(f"could not read {walkthrough_path}: {exc}")
-    diff_text = git_diff(Path(args.repo).expanduser().resolve(), args.range_spec)
+    repo = Path(args.repo).expanduser().resolve()
+    diff_text = git_diff(repo, args.range_spec)
     output_format = "side-by-side" if args.side_by_side else "line-by-line"
     payload = build_payload(diff_text, markdown, args.range_spec, output_format)
+    payload["rangeLabel"] = diff_label(repo, args.range_spec)
     out = Path(args.out).expanduser()
     try:
         out.parent.mkdir(parents=True, exist_ok=True)

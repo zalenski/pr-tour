@@ -81,6 +81,7 @@ class CliTests(unittest.TestCase):
         (repo / "src" / "OldName.java").write_text("alpha\nbeta\ngamma\ndelta\n", encoding="utf-8")
         self._git(repo, "add", ".")
         self._git(repo, "commit", "--no-gpg-sign", "-m", "init")
+        self._git(repo, "switch", "-c", "feature/demo")
         lines = demo.read_text(encoding="utf-8").splitlines()
         lines[9] = "line 10 changed"
         demo.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -196,9 +197,9 @@ class CliTests(unittest.TestCase):
                     str(SCRIPT),
                     "render",
                     "--repo",
-                    str(repo),
+                    str(repo / "src"),
                     "--range",
-                    "HEAD^..HEAD",
+                    "main...HEAD",
                     "--walkthrough",
                     str(notes),
                     "--side-by-side",
@@ -220,6 +221,9 @@ class CliTests(unittest.TestCase):
                 ).group(1)
             )
             self.assertEqual(side_payload["outputFormat"], "side-by-side")
+            self.assertEqual(side_payload["range"], "main...HEAD")
+            self.assertEqual(side_payload["rangeLabel"], "main ... feature/demo")
+            self.assertIn("src/Demo.java", [file["new"] for file in side_payload["files"]])
 
     def test_example_commit_resolves(self):
         probe = subprocess.run(

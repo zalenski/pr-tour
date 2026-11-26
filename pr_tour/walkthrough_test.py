@@ -66,6 +66,24 @@ index aaa..bbb 100644
         files = parse_unified_diff(diff)
         self.assertEqual(files[0]["new_lines"], {10, 11, 12, 13})
 
+    def test_unquoted_paths_with_spaces(self):
+        diff = """diff --git a/src/my file.txt b/src/my file.txt
+--- a/src/my file.txt
++++ b/src/my file.txt
+@@ -1 +1 @@
+-old
++new
+diff --git a/src/old name.txt b/src/new name.txt
+similarity index 100%
+rename from src/old name.txt
+rename to src/new name.txt
+"""
+        files = parse_unified_diff(diff)
+        self.assertEqual(
+            [(file["old"], file["new"]) for file in files],
+            [("src/my file.txt", "src/my file.txt"), ("src/old name.txt", "src/new name.txt")],
+        )
+
     def test_quoted_and_escaped_paths(self):
         diff = "\n".join(
             [
