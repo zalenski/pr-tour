@@ -21,6 +21,8 @@ pr-tour render --range RANGE --walkthrough WALKTHROUGH.md
 
 Use `--repo PATH` when the git working tree is not the current directory. The diff is a single unified column. Do not pass `--side-by-side` unless the user asked for a two-column diff.
 
+Rendering opens the viewer by default. Use that behavior when the user asks to see the tour and the session has desktop access. If the user wants only the HTML file or the session has no desktop access, add `--no-open` and give the user the generated HTML path.
+
 ## Document shape
 
 ```markdown

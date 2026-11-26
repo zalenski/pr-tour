@@ -40,10 +40,14 @@ def git_diff(repo: Path, range_spec: str) -> str:
 
 
 def open_browser(path: Path) -> None:
-    uri = path.resolve().as_uri()
+    path = path.resolve()
+    uri = path.as_uri()
     try:
+        if sys.platform == "darwin":
+            subprocess.run(["/usr/bin/open", str(path)], check=True)
+            return
         opened = webbrowser.open(uri)
-    except webbrowser.Error as exc:
+    except (OSError, subprocess.CalledProcessError, webbrowser.Error) as exc:
         print(f"Could not open a browser ({exc}). Open this file instead:\n{uri}", file=sys.stderr)
         return
     if not opened:

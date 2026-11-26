@@ -39,9 +39,9 @@ Citations that are not in the diff are printed as `warning:` lines and shown in 
 
 Add the `pr-tour` checkout directory to the agent shell's `PATH`. Start the agent in the project you want to review and give it a request like this.
 
-> Run `pr-tour prompt` and follow its instructions. Read the diff for `main...HEAD`, save the walkthrough as `notes.md`, and run `pr-tour render --range main...HEAD --walkthrough notes.md --no-open`. Give me the generated HTML path.
+> Run `pr-tour prompt` and follow its instructions. Read the diff for `main...HEAD`, save the walkthrough as `notes.md`, and open it with `pr-tour render --range main...HEAD --walkthrough notes.md`.
 
-`pr-tour prompt` prints [WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) from any working directory. Replace `main...HEAD` with the range you want to review. Leave off `--no-open` to let the command open the browser.
+`pr-tour prompt` prints [WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) from any working directory. Replace `main...HEAD` with the range you want to review. For a file-only or headless run, add `--no-open` and ask for the generated HTML path.
 
 ## Review progress
 

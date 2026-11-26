@@ -9,6 +9,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from . import cli
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "pr-tour"
@@ -34,6 +37,17 @@ def statuses(payload):
 
 
 class CliTests(unittest.TestCase):
+    def test_macos_opens_html_with_the_system_open_command(self):
+        html = REPO / "tour with spaces.html"
+        with (
+            patch.object(cli.sys, "platform", "darwin"),
+            patch.object(cli.subprocess, "run") as run,
+            patch.object(cli.webbrowser, "open") as browser_open,
+        ):
+            cli.open_browser(html)
+        run.assert_called_once_with(["/usr/bin/open", str(html.resolve())], check=True)
+        browser_open.assert_not_called()
+
     def test_help_lists_subcommands(self):
         help_result = subprocess.run([str(SCRIPT), "--help"], capture_output=True, text=True, check=True)
         bare_result = subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=True)
