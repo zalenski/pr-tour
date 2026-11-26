@@ -13,10 +13,10 @@ Two parts, in this order:
 
 If the user did not name a range, do not invent one. Say which range the command still needs. For a single commit the range is `COMMIT^..COMMIT`. A branch range looks like `main...HEAD`.
 
-Typical command, from the repository that contains the tool:
+Typical command from the project being reviewed, with `pr-tour` on your `PATH`:
 
 ```bash
-./pr-tour --range RANGE --walkthrough WALKTHROUGH.md
+pr-tour render --range RANGE --walkthrough WALKTHROUGH.md
 ```
 
 Use `--repo PATH` when the git working tree is not the current directory. The diff is a single unified column. Do not pass `--side-by-side` unless the user asked for a two-column diff.

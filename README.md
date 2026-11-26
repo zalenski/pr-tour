@@ -17,7 +17,7 @@ Run the tool directly from a checkout.
 From the repository root:
 
 ```bash
-./pr-tour \
+./pr-tour render \
   --range main...HEAD \
   --walkthrough notes.md
 ```
@@ -34,6 +34,14 @@ The command writes `diff-walkthrough.html` in the current directory and opens it
 The range is passed to `git diff -U3` (three lines of context, so the result does not depend on your `diff.context` setting). Use `base...head`, `base..head`, or `COMMIT^..COMMIT` for a single commit. `git diff COMMIT` compares the working tree to that commit, which is usually not what you want.
 
 Citations that are not in the diff are printed as `warning:` lines and shown in yellow on the page. The HTML file is still written.
+
+## Use with a coding agent
+
+Add the `pr-tour` checkout directory to the agent shell's `PATH`. Start the agent in the project you want to review and give it a request like this.
+
+> Run `pr-tour prompt` and follow its instructions. Read the diff for `main...HEAD`, save the walkthrough as `notes.md`, and run `pr-tour render --range main...HEAD --walkthrough notes.md --no-open`. Give me the generated HTML path.
+
+`pr-tour prompt` prints [WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) from any working directory. Replace `main...HEAD` with the range you want to review. Leave off `--no-open` to let the command open the browser.
 
 ## Review progress
 
@@ -54,14 +62,12 @@ The new parser keeps continuation lines.
 
 `src/Parser.java:120` is a single line. A code span that is exactly a path from the diff, with no line numbers, jumps to that file. Line numbers are the line numbers in the file *after* the change (the right-hand side), and the end line is inclusive. Only lines that appear in the diff can be highlighted: added lines, and unchanged lines within three lines of a change.
 
-[WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) is the note to give an AI together with a diff. It specifies the format and asks for the launch command.
-
 ## Example
 
 The [Mac Dock icons walkthrough](examples/mac-dock-icons.md) covers commit `91b56d74` (`fix: mac dock icons`). Point `--repo` at a checkout that contains that commit.
 
 ```bash
-./pr-tour \
+./pr-tour render \
   --repo /path/to/checkout \
   --range 91b56d743e9ef9462bdae37fc6fc31dce9f2e232^..91b56d743e9ef9462bdae37fc6fc31dce9f2e232 \
   --walkthrough examples/mac-dock-icons.md

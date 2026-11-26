@@ -34,6 +34,27 @@ def statuses(payload):
 
 
 class CliTests(unittest.TestCase):
+    def test_help_lists_subcommands(self):
+        help_result = subprocess.run([str(SCRIPT), "--help"], capture_output=True, text=True, check=True)
+        bare_result = subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=True)
+        self.assertEqual(bare_result.stdout, help_result.stdout)
+        self.assertEqual(bare_result.stderr, "")
+        self.assertRegex(bare_result.stdout, r"(?m)^\s+render\s+Generate")
+        self.assertRegex(bare_result.stdout, r"(?m)^\s+prompt\s+Print")
+
+    def test_prompt_prints_markdown_from_another_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                ["pr-tour", "prompt"],
+                cwd=tmp,
+                env={**os.environ, "PATH": str(REPO) + os.pathsep + os.environ["PATH"]},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        self.assertEqual(result.stdout, (REPO / "WALKTHROUGH_PROMPT.md").read_text(encoding="utf-8"))
+        self.assertEqual(result.stderr, "")
+
     def _git(self, repo, *args):
         subprocess.run(["git", "-C", str(repo), *args], check=True, env=GIT_ENV, capture_output=True, text=True)
 
@@ -101,6 +122,7 @@ class CliTests(unittest.TestCase):
             proc = subprocess.run(
                 [
                     str(SCRIPT),
+                    "render",
                     "--repo",
                     str(repo),
                     "--range",
@@ -143,6 +165,7 @@ class CliTests(unittest.TestCase):
             side = subprocess.run(
                 [
                     str(SCRIPT),
+                    "render",
                     "--repo",
                     str(repo),
                     "--range",
@@ -182,6 +205,7 @@ class CliTests(unittest.TestCase):
             proc = subprocess.run(
                 [
                     str(SCRIPT),
+                    "render",
                     "--repo",
                     str(REPO),
                     "--range",

@@ -53,39 +53,50 @@ def open_browser(path: Path) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pr-tour",
+        description="Read a Git diff with an annotated walkthrough.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True, title="commands")
+    render = commands.add_parser(
+        "render",
+        help="Generate and optionally open a walkthrough.",
         description=(
             "Write a GitHub-style diff beside a markdown walkthrough and open it "
             "in the default browser. References use new-side line numbers, for "
             "example path/File.java:120-140."
         ),
     )
-    parser.add_argument(
+    commands.add_parser(
+        "prompt",
+        help="Print walkthrough instructions for a coding agent.",
+        description="Print the Markdown instructions for writing a walkthrough.",
+    )
+    render.add_argument(
         "--range",
         required=True,
         dest="range_spec",
         help="Revision range passed to git diff, such as main...HEAD or COMMIT^..COMMIT.",
     )
-    parser.add_argument(
+    render.add_argument(
         "--walkthrough",
         required=True,
         help="Markdown file whose ## sections cite files and line ranges.",
     )
-    parser.add_argument(
+    render.add_argument(
         "--repo",
         default=".",
         help="Git working tree to diff (default: the current directory).",
     )
-    parser.add_argument(
+    render.add_argument(
         "--side-by-side",
         action="store_true",
         help="Render the diff in two columns. The default is a single unified column.",
     )
-    parser.add_argument(
+    render.add_argument(
         "--no-open",
         action="store_true",
         help="Write the HTML file without opening a browser.",
     )
-    parser.add_argument(
+    render.add_argument(
         "--out",
         default="diff-walkthrough.html",
         help="Output HTML path (default: diff-walkthrough.html in the current directory).",
@@ -94,7 +105,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+    if argv is None:
+        argv = sys.argv[1:]
+    args = build_parser().parse_args(argv or ["--help"])
+
+    if args.command == "prompt":
+        prompt_path = Path(__file__).resolve().parent.parent / "WALKTHROUGH_PROMPT.md"
+        try:
+            prompt = prompt_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            die(f"could not read {prompt_path}: {exc}")
+        print(prompt, end="")
+        return
+
     walkthrough_path = Path(args.walkthrough)
     if not walkthrough_path.is_file():
         die(f"walkthrough not found: {walkthrough_path}")
