@@ -53,13 +53,16 @@ Uncheck a section to review it again, or click **Clear review marks** beside the
 
 ## Walkthrough format
 
-The notes are Markdown. Start with a `#` title. Each `##` heading, except the optional file summaries block, is a section with its own reviewed checkbox. Cite a place with an inline code span of the new-side line range:
+The notes are Markdown. Start with a `#` title. Each `##` heading, except the optional file summaries block, is a section with its own reviewed checkbox. Open each section with a one- or two-sentence summary, then show the diff citations and details.
 
 ```markdown
 ## Parser change
-`src/Parser.java:120-140`
 
 The new parser keeps continuation lines.
+
+`src/Parser.java:120-140`
+
+An indented line is appended to the current entry.
 ```
 
 `src/Parser.java:120` is a single line. A code span that is exactly a path from the diff, with no line numbers, jumps to that file. Line numbers are the line numbers in the file *after* the change (the right-hand side), and the end line is inclusive. Only lines that appear in the diff can be highlighted: added lines, and unchanged lines within three lines of a change.

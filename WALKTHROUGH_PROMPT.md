@@ -37,11 +37,15 @@ In one or two sentences, explain what the PR changes and why it matters. Introdu
 
 ## Section title
 
+Summarize this part of the change in one or two sentences.
+
 `path/to/File.java:120-140`
 
-Explain this slice of the change. A section may cite more than one place. Put each citation in its own inline code span.
+Explain the relevant details after the citation.
 
 ## Next section
+
+Summarize the next part of the change.
 
 `path/to/Other.java:40-52`
 ```
@@ -50,7 +54,7 @@ Explain this slice of the change. A section may cite more than one place. Put ea
 - Under `## File summaries`, state the main change in each file in one short plain-text sentence. Leave implementation details for the walkthrough. Start each bullet with the exact repository path in backticks. Use the new path for a rename and the old path for a deletion. Summaries appear only below file headers in the diff pane.
 - The other `##` headings become walkthrough sections with a reviewed checkbox. Do not write `- [ ]`.
 - Use `###` if you need a subheading inside a section. Do not use a second `#`.
-- Keep each section to one idea. Prefer several short sections over one long one.
+- Keep each section to one idea. Open with a one- or two-sentence summary, then give the diff citations and explain the details. Put each citation in its own inline code span.
 - Markdown such as lists, `inline code`, fenced code, and links is fine.
 - Do not put a citation inside a fenced code block. Fenced code is not linked.
 - Do not wrap the citation in extra words inside the backticks. The span is the whole reference.
