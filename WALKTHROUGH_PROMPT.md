@@ -16,7 +16,7 @@ If the user did not name a range, do not invent one. Say which range the command
 Typical command, from the repository that contains the tool:
 
 ```bash
-./diff-walkthrough/diff-walkthrough --range RANGE --walkthrough WALKTHROUGH.md
+./pr-tour --range RANGE --walkthrough WALKTHROUGH.md
 ```
 
 Use `--repo PATH` when the git working tree is not the current directory. The diff is a single unified column. Do not pass `--side-by-side` unless the user asked for a two-column diff.

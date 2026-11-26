@@ -1,0 +1,123 @@
+"""Generate and optionally open a pull request tour from the command line."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import webbrowser
+from pathlib import Path
+
+from .render import build_payload, render_html
+
+
+def die(message: str, code: int = 1) -> None:
+    print(f"error: {message}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def git_diff(repo: Path, range_spec: str) -> str:
+    if not repo.exists():
+        die(f"repository not found: {repo}")
+    probe = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode != 0 or probe.stdout.strip() != "true":
+        detail = probe.stderr.strip() or f"not a git repository: {repo}"
+        die(detail)
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--no-color", "--no-ext-diff", "-U3", range_spec],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or "git diff failed"
+        die(detail)
+    return proc.stdout
+
+
+def open_browser(path: Path) -> None:
+    uri = path.resolve().as_uri()
+    try:
+        opened = webbrowser.open(uri)
+    except webbrowser.Error as exc:
+        print(f"Could not open a browser ({exc}). Open this file instead:\n{uri}", file=sys.stderr)
+        return
+    if not opened:
+        print(f"Could not open a browser. Open this file instead:\n{uri}", file=sys.stderr)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="pr-tour",
+        description=(
+            "Write a GitHub-style diff beside a markdown walkthrough and open it "
+            "in the default browser. References use new-side line numbers, for "
+            "example path/File.java:120-140."
+        ),
+    )
+    parser.add_argument(
+        "--range",
+        required=True,
+        dest="range_spec",
+        help="Revision range passed to git diff, such as main...HEAD or COMMIT^..COMMIT.",
+    )
+    parser.add_argument(
+        "--walkthrough",
+        required=True,
+        help="Markdown file whose ## sections cite files and line ranges.",
+    )
+    parser.add_argument(
+        "--repo",
+        default=".",
+        help="Git working tree to diff (default: the current directory).",
+    )
+    parser.add_argument(
+        "--side-by-side",
+        action="store_true",
+        help="Render the diff in two columns. The default is a single unified column.",
+    )
+    parser.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Write the HTML file without opening a browser.",
+    )
+    parser.add_argument(
+        "--out",
+        default="diff-walkthrough.html",
+        help="Output HTML path (default: diff-walkthrough.html in the current directory).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
+    walkthrough_path = Path(args.walkthrough)
+    if not walkthrough_path.is_file():
+        die(f"walkthrough not found: {walkthrough_path}")
+    try:
+        markdown = walkthrough_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        die(f"could not read {walkthrough_path}: {exc}")
+    diff_text = git_diff(Path(args.repo).expanduser().resolve(), args.range_spec)
+    output_format = "side-by-side" if args.side_by_side else "line-by-line"
+    payload = build_payload(diff_text, markdown, args.range_spec, output_format)
+    out = Path(args.out).expanduser()
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render_html(payload), encoding="utf-8")
+    except OSError as exc:
+        die(f"could not write {out}: {exc}")
+    ref_count = len(payload["introRefs"]) + sum(len(section["refs"]) for section in payload["sections"])
+    print(f"Wrote {out.resolve()}")
+    print(
+        f"{len(payload['sections'])} section(s), {ref_count} reference(s), "
+        f"{len(payload['warnings'])} warning(s)."
+    )
+    for warning in payload["warnings"]:
+        print(f"warning: {warning}", file=sys.stderr)
+    if not args.no_open:
+        open_browser(out)

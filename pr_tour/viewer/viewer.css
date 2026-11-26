@@ -1,0 +1,193 @@
+  :root {
+    color-scheme: light;
+    --ink: #1f2328;
+    --muted: #656d76;
+    --line: #d0d7de;
+    --canvas: #ffffff;
+    --soft: #f6f8fa;
+    --blue: #0969da;
+    --blue-soft: #ddf4ff;
+    --green: #1a7f37;
+    --amber: #9a6700;
+    --amber-bg: #fff8c5;
+    --amber-line: #d4a72c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    color: var(--ink);
+    background: var(--canvas);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .app { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 52px;
+    padding: 0 16px;
+    background: var(--soft);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .product { font-weight: 600; white-space: nowrap; }
+  .range-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 2px 8px;
+    max-width: 48vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-meta { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .attention {
+    color: var(--amber);
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-line);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .reviewed-count { color: var(--green); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .panes { flex: 1 1 auto; display: flex; min-height: 0; }
+  .walk-pane, .diff-pane { min-height: 0; min-width: 0; overflow: auto; }
+  .walk-pane {
+    flex: 0 0 420px;
+    width: 420px;
+    background: var(--canvas);
+    border-right: 1px solid var(--line);
+    padding: 20px 22px 85vh;
+  }
+  .diff-pane { flex: 1 1 auto; background: var(--soft); padding: 12px 12px 90vh; }
+  .walk-title { font-size: 22px; line-height: 1.25; margin: 0 0 10px; }
+  .walk-intro { font-size: 14px; line-height: 1.55; }
+  .walk-section {
+    margin-top: 16px;
+    padding: 8px 8px 10px 12px;
+    border-left: 3px solid transparent;
+    border-radius: 0 8px 8px 0;
+  }
+  .walk-section.is-active { background: var(--soft); border-left-color: var(--blue); }
+  .walk-section.is-reviewed .walk-body { opacity: 0.62; }
+  .walk-section.is-reviewed:not(.is-active) { border-left-color: var(--green); }
+  .walk-section-head { display: flex; gap: 10px; align-items: flex-start; }
+  .walk-section-head h2 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; flex: 1; }
+  .walk-reviewed { accent-color: var(--green); width: 16px; height: 16px; margin: 3px 0 0; flex: 0 0 auto; }
+  .walk-jump {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .walk-jump:hover { color: var(--blue); }
+  .walk-jump.is-static { cursor: default; }
+  .walk-jump.is-static:hover { color: inherit; }
+  .walk-index { color: var(--blue); font-size: 12px; font-weight: 700; min-width: 1.2em; }
+  .walk-body, .walk-intro { overflow-wrap: break-word; }
+  .walk-body p, .walk-intro p { margin: 8px 0; }
+  .walk-body ul, .walk-body ol, .walk-intro ul, .walk-intro ol { margin: 8px 0; padding-left: 1.25em; }
+  .walk-body h3, .walk-intro h3 { font-size: 15px; margin: 14px 0 6px; }
+  .walk-pane code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: #eff1f3;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+  .walk-pane pre {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    overflow: auto;
+  }
+  .walk-pane pre code { background: none; padding: 0; }
+  .ref-link {
+    display: inline;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--blue);
+    background: var(--blue-soft);
+    border: 1px solid #54aeff66;
+    border-radius: 6px;
+    padding: 0 6px;
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ref-link:hover { background: #b6e3ff; }
+  .ref-link.is-broken {
+    color: var(--amber);
+    background: #fff1e5;
+    border-color: var(--amber-line);
+  }
+  .walk-warning {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-line);
+    border-radius: 6px;
+    color: #4d2d00;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .walk-loading, .walk-load-error, .walk-empty { margin: 8px; color: var(--muted); }
+  .walk-load-error {
+    color: #4d2d00;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-line);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .walk-backs { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: text-bottom; }
+  .walk-back {
+    appearance: none;
+    border: 0;
+    background: var(--blue);
+    color: #fff;
+    font: 700 10px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .walk-back:hover { background: #0550ae; }
+  .d2h-file-header .walk-backs { margin-right: 8px; }
+  tr.walk-hit > td { box-shadow: inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }
+  tr.walk-hit-start > td { box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.2); }
+  tr.walk-hit-end > td { box-shadow: inset 0 -2px 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }
+  tr.walk-hit-start.walk-hit-end > td { box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.22); }
+  .d2h-file-wrapper.walk-file-focus > .d2h-file-header {
+    box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.12);
+  }
+  .ref-link:focus-visible, .walk-back:focus-visible, .walk-jump:focus-visible, .walk-reviewed:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  .walk-flash { animation: walk-flash 0.9s ease; }
+  @keyframes walk-flash {
+    0% { background: #ddf4ff; }
+    100% { background: transparent; }
+  }
+  @media (max-width: 860px) {
+    .walk-pane { flex-basis: 320px; width: 320px; }
+  }

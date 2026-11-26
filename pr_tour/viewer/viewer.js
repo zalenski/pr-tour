@@ -1,0 +1,999 @@
+"use strict";
+
+var DATA = JSON.parse(document.getElementById("walk-data").textContent);
+var walkPane = document.getElementById("walk");
+var diffPane = document.getElementById("diff");
+var sections = [];
+var sectionById = {};
+var wrappers = [];
+var lineMaps = [];
+var diffReady = false;
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function scrollBehavior(instant) {
+  if (instant || document.documentElement.getAttribute("data-instant") === "1") {
+    return "auto";
+  }
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return "auto";
+  }
+  return "smooth";
+}
+
+function scrollPaneTo(pane, el, instant) {
+  var paneRect = pane.getBoundingClientRect();
+  var elRect = el.getBoundingClientRect();
+  var next = pane.scrollTop + (elRect.top - paneRect.top) - 56;
+  if (next < 0) {
+    next = 0;
+  }
+  pane.scrollTo({top: next, behavior: scrollBehavior(instant)});
+}
+
+function flash(el) {
+  if (!el) {
+    return;
+  }
+  el.classList.remove("walk-flash");
+  void el.offsetWidth;
+  el.classList.add("walk-flash");
+}
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(DATA.storageKey);
+    if (!raw) {
+      return {};
+    }
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return {};
+    }
+    return parsed;
+  } catch (err) {
+    return {};
+  }
+}
+
+function saveState(state) {
+  try {
+    if (Object.keys(state).length) {
+      localStorage.setItem(DATA.storageKey, JSON.stringify(state));
+    } else {
+      localStorage.removeItem(DATA.storageKey);
+    }
+  } catch (err) {
+    return;
+  }
+}
+
+function clearReviewed() {
+  saveState({});
+  for (var box of document.querySelectorAll(".walk-reviewed:checked")) {
+    box.checked = false;
+    box.closest(".walk-section").classList.remove("is-reviewed");
+  }
+  updateReviewed();
+}
+
+function updateReviewed() {
+  var boxes = document.querySelectorAll(".walk-reviewed");
+  var done = 0;
+  var index;
+  for (index = 0; index < boxes.length; index += 1) {
+    if (boxes[index].checked) {
+      done += 1;
+    }
+  }
+  var el = document.getElementById("reviewed-count");
+  var clear = document.getElementById("clear-reviewed");
+  clear.hidden = !boxes.length;
+  clear.disabled = !done && !Object.keys(loadState()).length;
+  if (!boxes.length) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.textContent = "Reviewed " + done + "/" + boxes.length;
+}
+
+function updateAttention() {
+  var unresolved = 0;
+  var s;
+  var r;
+  for (s = 0; s < sections.length; s += 1) {
+    for (r = 0; r < sections[s].refs.length; r += 1) {
+      var ref = sections[s].refs[r];
+      var quiet = (ref.status === "ok" || ref.status === "file") && ref.jump !== "none";
+      if (!quiet) {
+        unresolved += 1;
+      }
+    }
+  }
+  var el = document.getElementById("attention");
+  if (!unresolved) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = unresolved === 1 ? "1 reference needs attention" : unresolved + " references need attention";
+}
+
+function isFence(line) {
+  return /^ {0,3}```/.test(line);
+}
+
+function isBlockStart(line) {
+  if (isFence(line)) {
+    return true;
+  }
+  if (/^ {0,3}#{1,6}\s/.test(line)) {
+    return true;
+  }
+  if (/^ {0,3}>\s?/.test(line)) {
+    return true;
+  }
+  if (/^ {0,3}[-*]\s/.test(line)) {
+    return true;
+  }
+  if (/^ {0,3}\d+\.\s/.test(line)) {
+    return true;
+  }
+  if (/^ {0,3}([-*_])\1{2,}\s*$/.test(line)) {
+    return true;
+  }
+  return false;
+}
+
+function safeUrl(url) {
+  var trimmed = String(url || "").trim();
+  if (/^(https?:\/\/|mailto:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return "";
+}
+
+function renderCode(content, refs, cursor, sectionId) {
+  var text = content.trim();
+  var ref = refs[cursor.n];
+  if (ref && ref.raw === text) {
+    var index = cursor.n;
+    cursor.n += 1;
+    var label = escapeHtml(ref.raw).split("/").join("/<wbr>");
+    return '<button type="button" class="ref-link" data-section-id="' + escapeHtml(sectionId) + '" data-ref-index="' + index + '">' + label + "</button>";
+  }
+  return "<code>" + escapeHtml(content) + "</code>";
+}
+
+function renderInline(raw, refs, cursor, sectionId) {
+  var html = "";
+  var i = 0;
+  while (i < raw.length) {
+    if (raw.charAt(i) === "`") {
+      var endCode = raw.indexOf("`", i + 1);
+      if (endCode === -1) {
+        html += escapeHtml(raw.slice(i));
+        break;
+      }
+      html += renderCode(raw.slice(i + 1, endCode), refs, cursor, sectionId);
+      i = endCode + 1;
+      continue;
+    }
+    if (raw.startsWith("**", i)) {
+      var endBold = raw.indexOf("**", i + 2);
+      if (endBold !== -1) {
+        html += "<strong>" + renderInline(raw.slice(i + 2, endBold), refs, cursor, sectionId) + "</strong>";
+        i = endBold + 2;
+        continue;
+      }
+    }
+    if (raw.charAt(i) === "*" && raw.charAt(i + 1) !== "*") {
+      var endEm = raw.indexOf("*", i + 1);
+      if (endEm > i + 1) {
+        html += "<em>" + renderInline(raw.slice(i + 1, endEm), refs, cursor, sectionId) + "</em>";
+        i = endEm + 1;
+        continue;
+      }
+    }
+    if (raw.charAt(i) === "[") {
+      var labelEnd = raw.indexOf("](", i + 1);
+      if (labelEnd !== -1) {
+        var urlEnd = raw.indexOf(")", labelEnd + 2);
+        if (urlEnd !== -1) {
+          var label = raw.slice(i + 1, labelEnd);
+          var href = safeUrl(raw.slice(labelEnd + 2, urlEnd));
+          var inner = renderInline(label, refs, cursor, sectionId);
+          if (href) {
+            html += '<a href="' + escapeHtml(href) + '" rel="noreferrer">' + inner + "</a>";
+          } else {
+            html += inner;
+          }
+          i = urlEnd + 1;
+          continue;
+        }
+      }
+    }
+    var next = raw.length;
+    var specials = ["`", "*", "["];
+    var s;
+    for (s = 0; s < specials.length; s += 1) {
+      var at = raw.indexOf(specials[s], i);
+      if (raw.charAt(i) === specials[s]) {
+        at = i;
+      }
+      if (at !== -1 && at >= i && at < next) {
+        if (at === i) {
+          next = i + 1;
+        } else {
+          next = at;
+        }
+      }
+    }
+    html += escapeHtml(raw.slice(i, next));
+    i = next;
+  }
+  return html;
+}
+
+function renderMarkdown(src, refs, cursor, sectionId) {
+  var lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
+  var html = [];
+  var i = 0;
+  while (i < lines.length) {
+    var line = lines[i];
+    if (isFence(line)) {
+      var buf = [];
+      i += 1;
+      while (i < lines.length && !isFence(lines[i])) {
+        buf.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) {
+        i += 1;
+      }
+      html.push("<pre><code>" + escapeHtml(buf.join("\n")) + "</code></pre>");
+      continue;
+    }
+    if (line.trim() === "") {
+      i += 1;
+      continue;
+    }
+    var heading = /^ {0,3}(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      var level = heading[1].length;
+      if (level < 3) {
+        level = 3;
+      }
+      html.push("<h" + level + ">" + renderInline(heading[2], refs, cursor, sectionId) + "</h" + level + ">");
+      i += 1;
+      continue;
+    }
+    if (/^ {0,3}([-*_])\1{2,}\s*$/.test(line)) {
+      html.push("<hr>");
+      i += 1;
+      continue;
+    }
+    if (/^ {0,3}>\s?/.test(line)) {
+      var quoted = [];
+      while (i < lines.length && /^ {0,3}>\s?/.test(lines[i])) {
+        quoted.push(lines[i].replace(/^ {0,3}>\s?/, ""));
+        i += 1;
+      }
+      html.push("<blockquote>" + renderMarkdown(quoted.join("\n"), refs, cursor, sectionId) + "</blockquote>");
+      continue;
+    }
+    if (/^ {0,3}[-*]\s+/.test(line)) {
+      var items = [];
+      while (i < lines.length && /^ {0,3}[-*]\s+/.test(lines[i])) {
+        var item = lines[i].replace(/^ {0,3}[-*]\s+/, "");
+        items.push("<li>" + renderInline(item, refs, cursor, sectionId) + "</li>");
+        i += 1;
+      }
+      html.push("<ul>" + items.join("") + "</ul>");
+      continue;
+    }
+    if (/^ {0,3}\d+\.\s+/.test(line)) {
+      var ordered = [];
+      while (i < lines.length && /^ {0,3}\d+\.\s+/.test(lines[i])) {
+        var text = lines[i].replace(/^ {0,3}\d+\.\s+/, "");
+        ordered.push("<li>" + renderInline(text, refs, cursor, sectionId) + "</li>");
+        i += 1;
+      }
+      html.push("<ol>" + ordered.join("") + "</ol>");
+      continue;
+    }
+    var para = [];
+    while (i < lines.length && lines[i].trim() !== "" && !isBlockStart(lines[i])) {
+      para.push(lines[i].trim());
+      i += 1;
+    }
+    html.push("<p>" + renderInline(para.join(" "), refs, cursor, sectionId) + "</p>");
+  }
+  return html.join("\n");
+}
+
+function bindReview(section, input, article) {
+  var state = loadState();
+  if (state[section.id] === section.reviewFingerprint) {
+    input.checked = true;
+    article.classList.add("is-reviewed");
+  }
+  input.addEventListener("change", function () {
+    var current = loadState();
+    if (input.checked) {
+      current[section.id] = section.reviewFingerprint;
+    } else {
+      delete current[section.id];
+    }
+    saveState(current);
+    article.classList.toggle("is-reviewed", input.checked);
+    updateReviewed();
+  });
+}
+
+function showWarnings(section) {
+  var host = section.warningsHost;
+  if (!host) {
+    return;
+  }
+  host.textContent = "";
+  var i;
+  for (i = 0; i < section.warningTexts.length; i += 1) {
+    var paragraph = document.createElement("p");
+    paragraph.className = "walk-warning";
+    paragraph.textContent = section.warningTexts[i];
+    host.appendChild(paragraph);
+  }
+}
+
+function renderWalk() {
+  walkPane.textContent = "";
+  var title = document.createElement("h1");
+  title.className = "walk-title";
+  title.id = "section-intro";
+  title.textContent = DATA.title || "Diff walkthrough";
+  walkPane.appendChild(title);
+  var introHost = document.createElement("div");
+  introHost.className = "walk-intro";
+  var introWarnings = document.createElement("div");
+  introWarnings.className = "walk-warnings";
+  if ((DATA.intro || "").trim() || (DATA.introRefs || []).length) {
+    var introCursor = {n: 0};
+    introHost.innerHTML = renderMarkdown(DATA.intro || "", DATA.introRefs || [], introCursor, "intro");
+    walkPane.appendChild(introHost);
+    walkPane.appendChild(introWarnings);
+  }
+  var introSection = {
+    id: "intro",
+    title: DATA.title || "Introduction",
+    refs: DATA.introRefs || [],
+    el: introHost,
+    headingButton: null,
+    warningsHost: introWarnings,
+    warningTexts: [],
+    number: "",
+    primary: null,
+    review: false
+  };
+  if (introSection.refs.length) {
+    sections.push(introSection);
+    sectionById.intro = introSection;
+  }
+  var index;
+  for (index = 0; index < DATA.sections.length; index += 1) {
+    var source = DATA.sections[index];
+    var article = document.createElement("article");
+    article.className = "walk-section";
+    article.id = "section-" + source.id;
+    var head = document.createElement("div");
+    head.className = "walk-section-head";
+    var input = document.createElement("input");
+    input.type = "checkbox";
+    input.className = "walk-reviewed";
+    input.setAttribute("aria-label", "Mark reviewed: " + source.title);
+    var heading = document.createElement("h2");
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "walk-jump";
+    button.setAttribute("data-primary", "1");
+    button.setAttribute("data-section-id", source.id);
+    var number = document.createElement("span");
+    number.className = "walk-index";
+    number.textContent = String(index + 1);
+    var label = document.createElement("span");
+    label.className = "walk-label";
+    label.textContent = source.title;
+    button.appendChild(number);
+    button.appendChild(label);
+    heading.appendChild(button);
+    head.appendChild(input);
+    head.appendChild(heading);
+    var warnings = document.createElement("div");
+    warnings.className = "walk-warnings";
+    var body = document.createElement("div");
+    body.className = "walk-body";
+    var cursor = {n: 0};
+    body.innerHTML = renderMarkdown(source.markdown || "", source.refs || [], cursor, source.id);
+    article.appendChild(head);
+    article.appendChild(warnings);
+    article.appendChild(body);
+    walkPane.appendChild(article);
+    var section = {
+      id: source.id,
+      title: source.title,
+      refs: source.refs || [],
+      el: article,
+      headingButton: button,
+      warningsHost: warnings,
+      warningTexts: [],
+      number: String(index + 1),
+      primary: null,
+      review: true,
+      renderedRefs: cursor.n
+    };
+    sections.push(section);
+    sectionById[section.id] = section;
+    bindReview(source, input, article);
+  }
+  updateReviewed();
+}
+
+function diffConstructor() {
+  if (typeof Diff2HtmlUI === "function") {
+    return Diff2HtmlUI;
+  }
+  if (typeof Diff2HtmlUI === "object" && Diff2HtmlUI && typeof Diff2HtmlUI.Diff2HtmlUI === "function") {
+    return Diff2HtmlUI.Diff2HtmlUI;
+  }
+  return null;
+}
+
+function drawDiff() {
+  if (!String(DATA.diff || "").trim()) {
+    diffPane.innerHTML = '<p class="walk-empty">This range has no diff.</p>';
+    return;
+  }
+  var Ctor = diffConstructor();
+  if (!Ctor) {
+    diffPane.innerHTML = '<p class="walk-load-error">Could not load diff2html from the CDN. Check the network connection and reload.</p>';
+    return;
+  }
+  try {
+    var ui = new Ctor(diffPane, DATA.diff, {
+      drawFileList: true,
+      fileListToggle: true,
+      fileListStartVisible: true,
+      fileContentToggle: true,
+      matching: "lines",
+      outputFormat: DATA.outputFormat || "line-by-line",
+      highlight: true,
+      colorScheme: "light",
+      stickyFileHeaders: true,
+      synchronisedScroll: true
+    });
+    ui.draw();
+    diffReady = true;
+  } catch (err) {
+    diffPane.innerHTML = '<p class="walk-load-error">The diff viewer failed: ' + escapeHtml(err && err.message ? err.message : err) + "</p>";
+  }
+}
+
+function parseLineNumber(text) {
+  var trimmed = String(text || "").replace(/\u200b/g, "").trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  return parseInt(trimmed, 10);
+}
+
+function indexWrapper(wrapper) {
+  var map = new Map();
+  var sides = wrapper.querySelectorAll(".d2h-file-side-diff");
+  var sideBySide = sides.length >= 2;
+  var root = sideBySide ? sides[1] : wrapper;
+  var rows = root.querySelectorAll("tr");
+  var i;
+  for (i = 0; i < rows.length; i += 1) {
+    var tr = rows[i];
+    var number = null;
+    if (sideBySide) {
+      var cell = tr.querySelector("td.d2h-code-side-linenumber");
+      number = cell ? parseLineNumber(cell.textContent) : null;
+    } else {
+      var node = tr.querySelector(".line-num2");
+      number = node ? parseLineNumber(node.textContent) : null;
+    }
+    if (number === null || map.has(number)) {
+      continue;
+    }
+    tr.setAttribute("data-line", String(number));
+    map.set(number, tr);
+  }
+  return map;
+}
+
+function fileLabel(wrapper) {
+  var el = wrapper.querySelector(".d2h-file-name");
+  if (!el) {
+    return "";
+  }
+  return el.textContent.replace(/\s+/g, " ").trim();
+}
+
+function baseName(path) {
+  if (!path) {
+    return "";
+  }
+  var parts = path.split("/");
+  return parts[parts.length - 1];
+}
+
+function candidatePaths(file) {
+  var paths = [];
+  if (file.new && file.new !== "/dev/null") {
+    paths.push(file.new);
+  }
+  if (file.old && file.old !== "/dev/null") {
+    paths.push(file.old);
+  }
+  return paths;
+}
+
+function nameMatches(wrapper, file, basenameOk) {
+  var label = fileLabel(wrapper);
+  var paths = candidatePaths(file);
+  var i;
+  for (i = 0; i < paths.length; i += 1) {
+    if (label === paths[i]) {
+      return true;
+    }
+  }
+  if (!basenameOk) {
+    return false;
+  }
+  for (i = 0; i < paths.length; i += 1) {
+    var base = baseName(paths[i]);
+    if (!base) {
+      continue;
+    }
+    if (label === base || label.indexOf("/" + base) !== -1 || label.indexOf(base) !== -1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function bindFiles(fileList) {
+  var nodes = Array.prototype.slice.call(document.querySelectorAll("#diff .d2h-file-wrapper"));
+  var bound = new Array(fileList.length);
+  var used = {};
+  var i;
+  for (i = 0; i < fileList.length; i += 1) {
+    if (i < nodes.length && nameMatches(nodes[i], fileList[i], false)) {
+      bound[i] = nodes[i];
+      used[i] = true;
+    }
+  }
+  var n;
+  for (n = 0; n < fileList.length; n += 1) {
+    if (bound[n]) {
+      continue;
+    }
+    var w;
+    for (w = 0; w < nodes.length; w += 1) {
+      if (used[w]) {
+        continue;
+      }
+      if (nameMatches(nodes[w], fileList[n], true)) {
+        bound[n] = nodes[w];
+        used[w] = true;
+        break;
+      }
+    }
+  }
+  return bound;
+}
+
+function annotate(section) {
+  var warnings = [];
+  var buttons = section.el ? section.el.querySelectorAll(".ref-link") : [];
+  if (buttons.length !== section.refs.length) {
+    warnings.push("The walkthrough view could not line up every reference. Expected " + section.refs.length + " links and found " + buttons.length + ".");
+  }
+  var i;
+  for (i = 0; i < section.refs.length; i += 1) {
+    var ref = section.refs[i];
+    ref.rows = [];
+    ref.wrapper = null;
+    if (ref.fileIndex !== null && ref.fileIndex !== undefined) {
+      ref.wrapper = wrappers[ref.fileIndex] || null;
+    }
+    if (ref.jump === "lines") {
+      if (!ref.wrapper || ref.start === null || ref.start === undefined) {
+        ref.jump = "none";
+        warnings.push(ref.message || (ref.raw + " could not be highlighted in the rendered diff."));
+      } else {
+        var map = lineMaps[ref.fileIndex];
+        var line;
+        for (line = ref.start; line <= ref.end; line += 1) {
+          if (map && map.has(line)) {
+            ref.rows.push({line: line, tr: map.get(line)});
+          }
+        }
+        if (!ref.rows.length) {
+          ref.jump = "none";
+          var extra = ref.raw + " is in the diff data, but the rendered view has no matching line to highlight.";
+          warnings.push(ref.message ? ref.message + " " + extra : extra);
+        } else if (ref.message) {
+          warnings.push(ref.message);
+        }
+      }
+    } else if (ref.jump === "file") {
+      if (!ref.wrapper) {
+        ref.jump = "none";
+        warnings.push(ref.message || ("No rendered file for " + ref.raw + "."));
+      } else if (ref.message) {
+        warnings.push(ref.message);
+      }
+    } else if (ref.message) {
+      warnings.push(ref.message);
+    }
+    if (buttons[i] && ref.jump === "none") {
+      buttons[i].classList.add("is-broken");
+    }
+  }
+  section.primary = null;
+  for (i = 0; i < section.refs.length; i += 1) {
+    if (section.refs[i].jump === "lines" || section.refs[i].jump === "file") {
+      section.primary = section.refs[i];
+      break;
+    }
+  }
+  if (!section.primary && section.headingButton) {
+    section.headingButton.classList.add("is-static");
+  }
+  section.warningTexts = warnings;
+  showWarnings(section);
+}
+
+function clearHighlights() {
+  var nodes = document.querySelectorAll(".walk-hit, .walk-file-focus");
+  var i;
+  for (i = 0; i < nodes.length; i += 1) {
+    nodes[i].classList.remove("walk-hit", "walk-hit-start", "walk-hit-end", "walk-file-focus");
+  }
+}
+
+function expandWrapper(wrapper) {
+  if (!wrapper) {
+    return;
+  }
+  var bodies = wrapper.querySelectorAll(".d2h-files-diff.d2h-d-none, .d2h-file-diff.d2h-d-none");
+  var i;
+  for (i = 0; i < bodies.length; i += 1) {
+    bodies[i].classList.remove("d2h-d-none");
+  }
+  var label = wrapper.querySelector(".d2h-file-collapse");
+  if (label) {
+    label.classList.remove("d2h-selected");
+  }
+  var input = wrapper.querySelector(".d2h-file-collapse-input");
+  if (input) {
+    input.checked = false;
+  }
+}
+
+function applyHighlight(ref, scrollDiff, instant) {
+  clearHighlights();
+  if (!ref || ref.jump === "none") {
+    return;
+  }
+  expandWrapper(ref.wrapper);
+  if (ref.jump === "file") {
+    ref.wrapper.classList.add("walk-file-focus");
+    if (scrollDiff) {
+      scrollPaneTo(diffPane, ref.wrapper, instant);
+    }
+    return;
+  }
+  var rows = ref.rows || [];
+  var i;
+  for (i = 0; i < rows.length; i += 1) {
+    rows[i].tr.classList.add("walk-hit");
+  }
+  if (!rows.length) {
+    return;
+  }
+  rows[0].tr.classList.add("walk-hit-start");
+  rows[rows.length - 1].tr.classList.add("walk-hit-end");
+  var side = rows[0].tr.closest(".d2h-file-side-diff");
+  if (side) {
+    side.scrollLeft = 0;
+  }
+  if (scrollDiff) {
+    scrollPaneTo(diffPane, rows[0].tr, instant);
+  }
+}
+
+function setActive(section) {
+  var i;
+  for (i = 0; i < sections.length; i += 1) {
+    if (!sections[i].review) {
+      continue;
+    }
+    sections[i].el.classList.toggle("is-active", sections[i] === section);
+  }
+}
+
+function activate(section, ref, scrollDiff, scrollWalk, instant) {
+  if (section && section.review) {
+    setActive(section);
+  }
+  if (!ref || ref.jump === "none") {
+    flash(section ? section.warningsHost : null);
+    if (scrollWalk && section && section.el) {
+      scrollPaneTo(walkPane, section.el, instant);
+    }
+    return;
+  }
+  applyHighlight(ref, scrollDiff, instant);
+  if (scrollWalk && section && section.el) {
+    scrollPaneTo(walkPane, section.review ? section.el : document.getElementById("section-intro"), instant);
+  }
+}
+
+function makeBadge(section, ref) {
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "walk-back";
+  button.textContent = section.number || "i";
+  button.title = "Walkthrough: " + section.title;
+  button.setAttribute("data-section-id", section.id);
+  button.addEventListener("click", function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (section.review) {
+      setActive(section);
+    }
+    flash(section.el);
+    var target = section.review ? section.el : document.getElementById("section-intro");
+    scrollPaneTo(walkPane, target, false);
+    applyHighlight(ref, false, false);
+  });
+  return button;
+}
+
+function addBadges() {
+  var s;
+  for (s = 0; s < sections.length; s += 1) {
+    var section = sections[s];
+    var r;
+    for (r = 0; r < section.refs.length; r += 1) {
+      var ref = section.refs[r];
+      var button = makeBadge(section, ref);
+      if (ref.jump === "lines" && ref.rows && ref.rows.length) {
+        var line = ref.rows[0].tr.querySelector(".d2h-code-side-line, .d2h-code-line");
+        if (!line) {
+          continue;
+        }
+        var holder = line.querySelector(":scope > .walk-backs");
+        if (!holder) {
+          holder = document.createElement("span");
+          holder.className = "walk-backs";
+          line.insertBefore(holder, line.firstChild);
+        }
+        holder.appendChild(button);
+      } else if (ref.jump === "file" && ref.wrapper) {
+        var name = ref.wrapper.querySelector(".d2h-file-name");
+        if (!name || !name.parentNode) {
+          continue;
+        }
+        var fileHolder = name.parentNode.querySelector(":scope > .walk-backs");
+        if (!fileHolder) {
+          fileHolder = document.createElement("span");
+          fileHolder.className = "walk-backs";
+          name.parentNode.insertBefore(fileHolder, name);
+        }
+        fileHolder.appendChild(button);
+      }
+    }
+  }
+}
+
+function onWalkClick(event) {
+  var button = event.target.closest("button");
+  if (!button || !walkPane.contains(button)) {
+    return;
+  }
+  var sectionId = button.getAttribute("data-section-id");
+  if (!sectionId || !sectionById[sectionId]) {
+    return;
+  }
+  var section = sectionById[sectionId];
+  if (button.hasAttribute("data-primary")) {
+    if (section.primary) {
+      activate(section, section.primary, true, false, false);
+    } else {
+      flash(section.warningsHost);
+    }
+    return;
+  }
+  if (!button.hasAttribute("data-ref-index")) {
+    return;
+  }
+  var ref = section.refs[Number(button.getAttribute("data-ref-index"))];
+  activate(section, ref, true, false, false);
+}
+
+function initialSectionId() {
+  var params = new URLSearchParams(window.location.search);
+  var fromQuery = params.get("section");
+  if (fromQuery && sectionById[fromQuery]) {
+    return fromQuery;
+  }
+  var hash = decodeURIComponent((window.location.hash || "").replace(/^#/, ""));
+  if (hash && sectionById[hash]) {
+    return hash;
+  }
+  return "";
+}
+
+function nearTop(pane, el) {
+  if (!el) {
+    return false;
+  }
+  var paneRect = pane.getBoundingClientRect();
+  var rect = el.getBoundingClientRect();
+  var delta = rect.top - paneRect.top;
+  return delta >= -1 && delta <= 160;
+}
+
+function runAutotest() {
+  document.documentElement.setAttribute("data-instant", "1");
+  var report = {scroll: {}, files: [], sections: [], warnings: []};
+  walkPane.scrollTop = 0;
+  diffPane.scrollTop = 0;
+  diffPane.scrollTop = 80;
+  var diffMoved = diffPane.scrollTop > 40;
+  var walkStill = walkPane.scrollTop === 0;
+  walkPane.scrollTop = 50;
+  var walkMoved = walkPane.scrollTop > 20;
+  var diffStill = diffPane.scrollTop > 40;
+  report.scroll = {diffMoved: diffMoved, walkMoved: walkMoved, walkStill: walkStill, diffStill: diffStill};
+  walkPane.scrollTop = 0;
+  diffPane.scrollTop = 0;
+  var f;
+  for (f = 0; f < (DATA.files || []).length; f += 1) {
+    report.files.push({
+      path: DATA.files[f].new,
+      bound: Boolean(wrappers[f]),
+      lines: lineMaps[f] ? lineMaps[f].size : 0
+    });
+  }
+  var s;
+  for (s = 0; s < sections.length; s += 1) {
+    var section = sections[s];
+    var refs = [];
+    var r;
+    for (r = 0; r < section.refs.length; r += 1) {
+      var ref = section.refs[r];
+      activate(section, ref, true, false, true);
+      var hitLines = [];
+      var hits = document.querySelectorAll("tr.walk-hit");
+      var h;
+      for (h = 0; h < hits.length; h += 1) {
+        hitLines.push(Number(hits[h].getAttribute("data-line")));
+      }
+      var target = null;
+      if (ref.jump === "lines" && ref.rows && ref.rows.length) {
+        target = ref.rows[0].tr;
+      } else if (ref.jump === "file") {
+        target = ref.wrapper;
+      }
+      refs.push({
+        raw: ref.raw,
+        status: ref.status,
+        jump: ref.jump,
+        hitLines: hitLines,
+        visible: target ? nearTop(diffPane, target) : false
+      });
+    }
+    var back = null;
+    var badges = document.querySelectorAll(".walk-back");
+    var b;
+    for (b = 0; b < badges.length; b += 1) {
+      if (badges[b].getAttribute("data-section-id") === section.id) {
+        back = badges[b];
+        break;
+      }
+    }
+    var backVisible = false;
+    if (back) {
+      back.click();
+      var anchor = section.review ? section.el : document.getElementById("section-intro");
+      backVisible = nearTop(walkPane, anchor);
+    }
+    var texts = [];
+    var warningNodes = section.warningsHost ? section.warningsHost.querySelectorAll(".walk-warning") : [];
+    var w;
+    for (w = 0; w < warningNodes.length; w += 1) {
+      texts.push(warningNodes[w].textContent);
+      report.warnings.push(warningNodes[w].textContent);
+    }
+    report.sections.push({
+      id: section.id,
+      refs: refs,
+      backlink: Boolean(back),
+      backVisible: backVisible,
+      warnings: texts
+    });
+  }
+  var box = document.querySelector(".walk-reviewed");
+  if (box) {
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    var stored = {};
+    try {
+      stored = JSON.parse(localStorage.getItem(DATA.storageKey) || "{}");
+    } catch (err) {
+      stored = {error: String(err)};
+    }
+    var kept = box.closest(".walk-section").classList.contains("is-reviewed");
+    box.checked = false;
+    box.dispatchEvent(new Event("change"));
+    var cleared = {};
+    try {
+      cleared = JSON.parse(localStorage.getItem(DATA.storageKey) || "{}");
+    } catch (err2) {
+      cleared = {error: String(err2)};
+    }
+    report.reviewed = {stored: stored, keptClass: kept, cleared: cleared};
+  }
+  var pre = document.createElement("pre");
+  pre.id = "walk-autotest";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+}
+
+function main() {
+  document.title = DATA.title || "Diff walkthrough";
+  var chip = document.getElementById("range-chip");
+  chip.textContent = DATA.range || "";
+  chip.title = DATA.range || "";
+  document.getElementById("clear-reviewed").addEventListener("click", clearReviewed);
+  renderWalk();
+  drawDiff();
+  wrappers = diffReady ? bindFiles(DATA.files || []) : new Array((DATA.files || []).length);
+  var i;
+  lineMaps = [];
+  for (i = 0; i < (DATA.files || []).length; i += 1) {
+    lineMaps.push(wrappers[i] ? indexWrapper(wrappers[i]) : new Map());
+  }
+  for (i = 0; i < sections.length; i += 1) {
+    annotate(sections[i]);
+  }
+  addBadges();
+  updateAttention();
+  walkPane.addEventListener("click", onWalkClick);
+  var params = new URLSearchParams(window.location.search);
+  if (params.get("autotest") === "1") {
+    runAutotest();
+  } else {
+    var initial = initialSectionId();
+    if (initial) {
+      var section = sectionById[initial];
+      activate(section, section.primary, true, true, true);
+    }
+  }
+  document.documentElement.setAttribute("data-walk-ready", "1");
+}
+
+main();

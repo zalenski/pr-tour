@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diff walkthrough</title>
+<link rel="stylesheet" href="@@CSS@@">
+<style>
+@@VIEWER_CSS@@</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="product">Diff walkthrough</span>
+      <code class="range-chip" id="range-chip"></code>
+    </div>
+    <div class="topbar-meta">
+      <span class="attention" id="attention" hidden></span>
+      <span class="reviewed-count" id="reviewed-count"></span>
+      <button type="button" id="clear-reviewed" hidden>Clear review marks</button>
+    </div>
+  </header>
+  <div class="panes">
+    <aside class="walk-pane" id="walk" aria-label="Walkthrough">
+      <p class="walk-loading">Loading walkthrough...</p>
+    </aside>
+    <main class="diff-pane" id="diff" aria-label="Diff">
+      <p class="walk-loading">Loading diff...</p>
+    </main>
+  </div>
+</div>
+<noscript>
+  <p class="walk-load-error">This page needs JavaScript to render the walkthrough and the diff.</p>
+</noscript>
+<script type="application/json" id="walk-data">@@PAYLOAD@@</script>
+<script src="@@JS@@"></script>
+<script>
+@@VIEWER_JS@@</script>
+</body>
+</html>
