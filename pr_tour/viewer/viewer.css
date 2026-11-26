@@ -57,15 +57,24 @@
     font-weight: 600;
   }
   .reviewed-count { color: var(--green); font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .panes { flex: 1 1 auto; display: flex; min-height: 0; }
+  .panes { --default-walk-width: 420px; flex: 1 1 auto; display: flex; min-height: 0; }
   .walk-pane, .diff-pane { min-height: 0; min-width: 0; overflow: auto; }
   .walk-pane {
-    flex: 0 0 420px;
-    width: 420px;
+    flex: 0 0 clamp(20%, var(--walk-width, var(--default-walk-width)), 80%);
     background: var(--canvas);
-    border-right: 1px solid var(--line);
     padding: 20px 22px 85vh;
   }
+  .pane-divider {
+    flex: 0 0 9px;
+    cursor: col-resize;
+    touch-action: none;
+    background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat var(--soft);
+  }
+  .pane-divider:hover, .pane-divider:focus-visible, .pane-divider.is-dragging {
+    background: var(--blue-soft);
+    box-shadow: inset 0 0 0 1px var(--blue);
+  }
+  .panes:has(.is-dragging) { cursor: col-resize; user-select: none; }
   .diff-pane { flex: 1 1 auto; background: var(--soft); padding: 12px 12px 90vh; }
   .walk-title { font-size: 22px; line-height: 1.25; margin: 0 0 10px; }
   .walk-intro { font-size: 14px; line-height: 1.55; }
@@ -189,5 +198,5 @@
     100% { background: transparent; }
   }
   @media (max-width: 860px) {
-    .walk-pane { flex-basis: 320px; width: 320px; }
+    .panes { --default-walk-width: 320px; }
   }

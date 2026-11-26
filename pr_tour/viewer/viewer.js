@@ -963,7 +963,57 @@ function runAutotest() {
   document.body.appendChild(pre);
 }
 
+function bindPaneDivider() {
+  var divider = document.getElementById("pane-divider");
+  var panes = divider.parentElement;
+  var drag = null;
+
+  function setWidth(width) {
+    var percent = Math.max(20, Math.min(80, width * 100 / panes.clientWidth));
+    panes.style.setProperty("--walk-width", percent + "%");
+  }
+
+  function updateValue() {
+    var percent = Math.round(walkPane.getBoundingClientRect().width * 100 / panes.clientWidth);
+    divider.setAttribute("aria-valuenow", String(percent));
+  }
+
+  divider.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0 || drag) {
+      return;
+    }
+    divider.focus();
+    divider.setPointerCapture(event.pointerId);
+    divider.classList.add("is-dragging");
+    drag = { id: event.pointerId, x: event.clientX, width: walkPane.getBoundingClientRect().width };
+    event.preventDefault();
+  });
+  divider.addEventListener("pointermove", function (event) {
+    if (drag && event.pointerId === drag.id) {
+      setWidth(drag.width + event.clientX - drag.x);
+    }
+  });
+  divider.addEventListener("lostpointercapture", function () {
+    drag = null;
+    divider.classList.remove("is-dragging");
+  });
+  divider.addEventListener("keydown", function (event) {
+    var width = walkPane.getBoundingClientRect().width;
+    switch (event.key) {
+      case "ArrowLeft": setWidth(width - 24); break;
+      case "ArrowRight": setWidth(width + 24); break;
+      case "Home": setWidth(0); break;
+      case "End": setWidth(panes.clientWidth); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  new ResizeObserver(updateValue).observe(walkPane);
+  updateValue();
+}
+
 function main() {
+  bindPaneDivider();
   document.title = DATA.title || "Diff walkthrough";
   var chip = document.getElementById("range-chip");
   chip.textContent = DATA.range || "";
