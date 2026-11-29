@@ -1,13 +1,11 @@
 "use strict";
 
-var DATA = JSON.parse(document.getElementById("walk-data").textContent);
+var pageData = JSON.parse(document.getElementById("walk-data").textContent);
 var walkPane = document.getElementById("walk");
 var diffPane = document.getElementById("diff");
+var tours = [];
 var sections = [];
-var sectionById = {};
-var wrappers = [];
-var lineMaps = [];
-var diffReady = false;
+var sectionById = new Map();
 
 function escapeHtml(value) {
   return String(value)
@@ -46,9 +44,9 @@ function flash(el) {
   el.classList.add("walk-flash");
 }
 
-function loadState() {
+function loadState(storageKey) {
   try {
-    var raw = localStorage.getItem(DATA.storageKey);
+    var raw = localStorage.getItem(storageKey);
     if (!raw) {
       return {};
     }
@@ -62,12 +60,12 @@ function loadState() {
   }
 }
 
-function saveState(state) {
+function saveState(storageKey, state) {
   try {
     if (Object.keys(state).length) {
-      localStorage.setItem(DATA.storageKey, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify(state));
     } else {
-      localStorage.removeItem(DATA.storageKey);
+      localStorage.removeItem(storageKey);
     }
   } catch (err) {
     return;
@@ -75,16 +73,21 @@ function saveState(state) {
 }
 
 function clearReviewed() {
-  saveState({});
-  for (var box of document.querySelectorAll(".walk-reviewed:checked")) {
-    box.checked = false;
-    box.closest(".walk-section").classList.remove("is-reviewed");
+  for (var tour of tours) {
+    if (tour.walk.hidden) {
+      continue;
+    }
+    saveState(tour.data.storageKey, {});
+    for (var box of tour.walk.querySelectorAll(".walk-reviewed:checked")) {
+      box.checked = false;
+      box.closest(".walk-section").classList.remove("is-reviewed");
+    }
   }
   updateReviewed();
 }
 
 function updateReviewed() {
-  var boxes = document.querySelectorAll(".walk-reviewed");
+  var boxes = walkPane.querySelectorAll(".walk-step:not([hidden]) .walk-reviewed");
   var done = 0;
   var index;
   for (index = 0; index < boxes.length; index += 1) {
@@ -95,7 +98,9 @@ function updateReviewed() {
   var el = document.getElementById("reviewed-count");
   var clear = document.getElementById("clear-reviewed");
   clear.hidden = !boxes.length;
-  clear.disabled = !done && !Object.keys(loadState()).length;
+  clear.disabled = !done && !tours.some(function (tour) {
+    return !tour.walk.hidden && Object.keys(loadState(tour.data.storageKey)).length;
+  });
   if (!boxes.length) {
     el.hidden = true;
     return;
@@ -109,6 +114,9 @@ function updateAttention() {
   var s;
   var r;
   for (s = 0; s < sections.length; s += 1) {
+    if (sections[s].el.closest(".walk-step").hidden) {
+      continue;
+    }
     for (r = 0; r < sections[s].refs.length; r += 1) {
       var ref = sections[s].refs[r];
       var quiet = (ref.status === "ok" || ref.status === "file") && ref.jump !== "none";
@@ -320,20 +328,20 @@ function renderMarkdown(src, refs, cursor, sectionId) {
   return html.join("\n");
 }
 
-function bindReview(section, input, article) {
-  var state = loadState();
+function bindReview(section, input, article, storageKey) {
+  var state = loadState(storageKey);
   if (state[section.id] === section.reviewFingerprint) {
     input.checked = true;
     article.classList.add("is-reviewed");
   }
   input.addEventListener("change", function () {
-    var current = loadState();
+    var current = loadState(storageKey);
     if (input.checked) {
       current[section.id] = section.reviewFingerprint;
     } else {
       delete current[section.id];
     }
-    saveState(current);
+    saveState(storageKey, current);
     article.classList.toggle("is-reviewed", input.checked);
     updateReviewed();
   });
@@ -354,28 +362,30 @@ function showWarnings(section) {
   }
 }
 
-function renderWalk() {
-  walkPane.textContent = "";
+function renderWalk(tour) {
+  var data = tour.data;
   var title = document.createElement("h1");
   title.className = "walk-title";
-  title.id = "section-intro";
-  title.textContent = DATA.title || "Diff walkthrough";
-  walkPane.appendChild(title);
+  title.id = tour.prefix + "walk-intro";
+  title.textContent = data.title || "Diff walkthrough";
+  tour.walk.appendChild(title);
   var introHost = document.createElement("div");
   introHost.className = "walk-intro";
   var introWarnings = document.createElement("div");
   introWarnings.className = "walk-warnings";
-  if ((DATA.intro || "").trim() || (DATA.introRefs || []).length) {
+  var introId = tour.prefix + "@intro";
+  if ((data.intro || "").trim() || (data.introRefs || []).length) {
     var introCursor = {n: 0};
-    introHost.innerHTML = renderMarkdown(DATA.intro || "", DATA.introRefs || [], introCursor, "intro");
-    walkPane.appendChild(introHost);
-    walkPane.appendChild(introWarnings);
+    introHost.innerHTML = renderMarkdown(data.intro || "", data.introRefs || [], introCursor, introId);
+    tour.walk.appendChild(introHost);
+    tour.walk.appendChild(introWarnings);
   }
   var introSection = {
-    id: "intro",
-    title: DATA.title || "Introduction",
-    refs: DATA.introRefs || [],
+    id: introId,
+    title: data.title || "Introduction",
+    refs: data.introRefs || [],
     el: introHost,
+    anchor: title,
     headingButton: null,
     warningsHost: introWarnings,
     warningTexts: [],
@@ -384,15 +394,15 @@ function renderWalk() {
     review: false
   };
   if (introSection.refs.length) {
-    sections.push(introSection);
-    sectionById.intro = introSection;
+    tour.sections.push(introSection);
   }
   var index;
-  for (index = 0; index < DATA.sections.length; index += 1) {
-    var source = DATA.sections[index];
+  for (index = 0; index < data.sections.length; index += 1) {
+    var source = data.sections[index];
+    var id = tour.prefix + source.id;
     var article = document.createElement("article");
     article.className = "walk-section";
-    article.id = "section-" + source.id;
+    article.id = "section-" + id;
     var head = document.createElement("div");
     head.className = "walk-section-head";
     var input = document.createElement("input");
@@ -404,7 +414,7 @@ function renderWalk() {
     button.type = "button";
     button.className = "walk-jump";
     button.setAttribute("data-primary", "1");
-    button.setAttribute("data-section-id", source.id);
+    button.setAttribute("data-section-id", id);
     var number = document.createElement("span");
     number.className = "walk-index";
     number.textContent = String(index + 1);
@@ -421,16 +431,17 @@ function renderWalk() {
     var body = document.createElement("div");
     body.className = "walk-body";
     var cursor = {n: 0};
-    body.innerHTML = renderMarkdown(source.markdown || "", source.refs || [], cursor, source.id);
+    body.innerHTML = renderMarkdown(source.markdown || "", source.refs || [], cursor, id);
     article.appendChild(head);
     article.appendChild(warnings);
     article.appendChild(body);
-    walkPane.appendChild(article);
+    tour.walk.appendChild(article);
     var section = {
-      id: source.id,
+      id: id,
       title: source.title,
       refs: source.refs || [],
       el: article,
+      anchor: article,
       headingButton: button,
       warningsHost: warnings,
       warningTexts: [],
@@ -439,11 +450,9 @@ function renderWalk() {
       review: true,
       renderedRefs: cursor.n
     };
-    sections.push(section);
-    sectionById[section.id] = section;
-    bindReview(source, input, article);
+    tour.sections.push(section);
+    bindReview(source, input, article, data.storageKey);
   }
-  updateReviewed();
 }
 
 function diffConstructor() {
@@ -456,33 +465,55 @@ function diffConstructor() {
   return null;
 }
 
-function drawDiff() {
-  if (!String(DATA.diff || "").trim()) {
-    diffPane.innerHTML = '<p class="walk-empty">This range has no diff.</p>';
-    return;
+function drawDiff(tour, host) {
+  if (!String(tour.data.diff || "").trim()) {
+    host.innerHTML = '<p class="walk-empty">This range has no diff.</p>';
+    return false;
   }
   var Ctor = diffConstructor();
   if (!Ctor) {
-    diffPane.innerHTML = '<p class="walk-load-error">Could not load diff2html from the CDN. Check the network connection and reload.</p>';
-    return;
+    host.innerHTML = '<p class="walk-load-error">Could not load diff2html from the CDN. Check the network connection and reload.</p>';
+    return false;
   }
   try {
-    var ui = new Ctor(diffPane, DATA.diff, {
+    var ui = new Ctor(host, tour.data.diff, {
       drawFileList: true,
       fileListToggle: true,
       fileListStartVisible: true,
       fileContentToggle: true,
       matching: "lines",
-      outputFormat: DATA.outputFormat || "line-by-line",
+      outputFormat: tour.data.outputFormat || "line-by-line",
       highlight: true,
       colorScheme: "light",
       stickyFileHeaders: true,
       synchronisedScroll: true
     });
     ui.draw();
-    diffReady = true;
+    return true;
   } catch (err) {
-    diffPane.innerHTML = '<p class="walk-load-error">The diff viewer failed: ' + escapeHtml(err && err.message ? err.message : err) + "</p>";
+    host.innerHTML = '<p class="walk-load-error">The diff viewer failed: ' + escapeHtml(err && err.message ? err.message : err) + "</p>";
+    return false;
+  }
+}
+
+function prefixDiffIds(host, prefix) {
+  var ids = new Map();
+  for (var element of host.querySelectorAll("[id]")) {
+    var id = element.id;
+    element.id = prefix + id;
+    ids.set(id, element.id);
+  }
+  for (var link of host.querySelectorAll('a[href^="#"]')) {
+    var target = ids.get(link.getAttribute("href").slice(1));
+    if (target) {
+      link.setAttribute("href", "#" + target);
+    }
+  }
+  for (var label of host.querySelectorAll("label[for]")) {
+    var input = ids.get(label.htmlFor);
+    if (input) {
+      label.htmlFor = input;
+    }
   }
 }
 
@@ -571,8 +602,8 @@ function nameMatches(wrapper, file, basenameOk) {
   return false;
 }
 
-function bindFiles(fileList) {
-  var nodes = Array.prototype.slice.call(document.querySelectorAll("#diff .d2h-file-wrapper"));
+function bindFiles(host, fileList) {
+  var nodes = Array.from(host.querySelectorAll(".d2h-file-wrapper"));
   var bound = new Array(fileList.length);
   var used = {};
   var i;
@@ -644,7 +675,7 @@ function addCopyPath(wrapper, file) {
   header.appendChild(button);
 }
 
-function annotate(section) {
+function annotate(section, wrappers, lineMaps) {
   var warnings = [];
   var buttons = section.el ? section.el.querySelectorAll(".ref-link") : [];
   if (buttons.length !== section.refs.length) {
@@ -788,7 +819,7 @@ function activate(section, ref, scrollDiff, scrollWalk, instant) {
   }
   applyHighlight(ref, scrollDiff, instant);
   if (scrollWalk && section && section.el) {
-    scrollPaneTo(walkPane, section.review ? section.el : document.getElementById("section-intro"), instant);
+    scrollPaneTo(walkPane, section.anchor, instant);
   }
 }
 
@@ -806,8 +837,7 @@ function makeBadge(section, ref) {
       setActive(section);
     }
     flash(section.el);
-    var target = section.review ? section.el : document.getElementById("section-intro");
-    scrollPaneTo(walkPane, target, false);
+    scrollPaneTo(walkPane, section.anchor, false);
     applyHighlight(ref, false, false);
   });
   return button;
@@ -855,11 +885,10 @@ function onWalkClick(event) {
   if (!button || !walkPane.contains(button)) {
     return;
   }
-  var sectionId = button.getAttribute("data-section-id");
-  if (!sectionId || !sectionById[sectionId]) {
+  var section = sectionById.get(button.getAttribute("data-section-id"));
+  if (!section) {
     return;
   }
-  var section = sectionById[sectionId];
   if (button.hasAttribute("data-primary")) {
     if (section.primary) {
       activate(section, section.primary, true, false, false);
@@ -878,11 +907,11 @@ function onWalkClick(event) {
 function initialSectionId() {
   var params = new URLSearchParams(window.location.search);
   var fromQuery = params.get("section");
-  if (fromQuery && sectionById[fromQuery]) {
+  if (fromQuery && sectionById.has(fromQuery)) {
     return fromQuery;
   }
   var hash = decodeURIComponent((window.location.hash || "").replace(/^#/, ""));
-  if (hash && sectionById[hash]) {
+  if (hash && sectionById.has(hash)) {
     return hash;
   }
   return "";
@@ -898,7 +927,7 @@ function nearTop(pane, el) {
   return delta >= -1 && delta <= 160;
 }
 
-function runAutotest() {
+function runAutotest(tour) {
   document.documentElement.setAttribute("data-instant", "1");
   var report = {scroll: {}, files: [], sections: [], warnings: []};
   walkPane.scrollTop = 0;
@@ -913,16 +942,16 @@ function runAutotest() {
   walkPane.scrollTop = 0;
   diffPane.scrollTop = 0;
   var f;
-  for (f = 0; f < (DATA.files || []).length; f += 1) {
+  for (f = 0; f < (tour.data.files || []).length; f += 1) {
     report.files.push({
-      path: DATA.files[f].new,
-      bound: Boolean(wrappers[f]),
-      lines: lineMaps[f] ? lineMaps[f].size : 0
+      path: tour.data.files[f].new,
+      bound: Boolean(tour.wrappers[f]),
+      lines: tour.lineMaps[f] ? tour.lineMaps[f].size : 0
     });
   }
   var s;
-  for (s = 0; s < sections.length; s += 1) {
-    var section = sections[s];
+  for (s = 0; s < tour.sections.length; s += 1) {
+    var section = tour.sections[s];
     var refs = [];
     var r;
     for (r = 0; r < section.refs.length; r += 1) {
@@ -949,7 +978,7 @@ function runAutotest() {
       });
     }
     var back = null;
-    var badges = document.querySelectorAll(".walk-back");
+    var badges = tour.diff.querySelectorAll(".walk-back");
     var b;
     for (b = 0; b < badges.length; b += 1) {
       if (badges[b].getAttribute("data-section-id") === section.id) {
@@ -960,8 +989,7 @@ function runAutotest() {
     var backVisible = false;
     if (back) {
       back.click();
-      var anchor = section.review ? section.el : document.getElementById("section-intro");
-      backVisible = nearTop(walkPane, anchor);
+      backVisible = nearTop(walkPane, section.anchor);
     }
     var texts = [];
     var warningNodes = section.warningsHost ? section.warningsHost.querySelectorAll(".walk-warning") : [];
@@ -971,20 +999,20 @@ function runAutotest() {
       report.warnings.push(warningNodes[w].textContent);
     }
     report.sections.push({
-      id: section.id,
+      id: section.review ? section.id : "intro",
       refs: refs,
       backlink: Boolean(back),
       backVisible: backVisible,
       warnings: texts
     });
   }
-  var box = document.querySelector(".walk-reviewed");
+  var box = tour.walk.querySelector(".walk-reviewed");
   if (box) {
     box.checked = true;
     box.dispatchEvent(new Event("change"));
     var stored = {};
     try {
-      stored = JSON.parse(localStorage.getItem(DATA.storageKey) || "{}");
+      stored = JSON.parse(localStorage.getItem(tour.data.storageKey) || "{}");
     } catch (err) {
       stored = {error: String(err)};
     }
@@ -993,7 +1021,7 @@ function runAutotest() {
     box.dispatchEvent(new Event("change"));
     var cleared = {};
     try {
-      cleared = JSON.parse(localStorage.getItem(DATA.storageKey) || "{}");
+      cleared = JSON.parse(localStorage.getItem(tour.data.storageKey) || "{}");
     } catch (err2) {
       cleared = {error: String(err2)};
     }
@@ -1054,37 +1082,111 @@ function bindPaneDivider() {
   updateValue();
 }
 
+function renderTour(data, prefix) {
+  var tour = {
+    data: data,
+    prefix: prefix,
+    sections: [],
+    walk: document.createElement("section"),
+    diff: document.createElement("section")
+  };
+  tour.walk.className = "walk-step";
+  tour.diff.className = "diff-step";
+  walkPane.appendChild(tour.walk);
+  diffPane.appendChild(tour.diff);
+  if (prefix) {
+    var label = data.rangeLabel || data.range;
+    var walkLabel = document.createElement("p");
+    walkLabel.className = "walk-step-range";
+    walkLabel.textContent = label;
+    tour.walk.appendChild(walkLabel);
+    var diffLabel = document.createElement("h2");
+    diffLabel.className = "diff-step-range";
+    diffLabel.textContent = label;
+    tour.diff.appendChild(diffLabel);
+  }
+  renderWalk(tour);
+
+  var host = document.createElement("div");
+  tour.diff.appendChild(host);
+  var ready = drawDiff(tour, host);
+  if (ready && prefix) {
+    prefixDiffIds(host, prefix);
+  }
+  var files = data.files || [];
+  tour.wrappers = ready ? bindFiles(host, files) : new Array(files.length);
+  tour.lineMaps = files.map(function (file, index) {
+    var wrapper = tour.wrappers[index];
+    addCopyPath(wrapper, file);
+    addFileSummary(wrapper, file.summary);
+    return wrapper ? indexWrapper(wrapper) : new Map();
+  });
+  for (var section of tour.sections) {
+    annotate(section, tour.wrappers, tour.lineMaps);
+    sections.push(section);
+    sectionById.set(section.id, section);
+  }
+  return tour;
+}
+
+function setupTourPicker() {
+  var picker = document.getElementById("tour-picker");
+  for (var tour of tours) {
+    var option = document.createElement("option");
+    option.value = tour.prefix;
+    option.textContent = (tour.data.rangeLabel || tour.data.range) + " — " + tour.data.title;
+    picker.appendChild(option);
+  }
+  picker.hidden = false;
+  picker.addEventListener("change", function () {
+    for (var tour of tours) {
+      var hidden = picker.value !== "" && picker.value !== tour.prefix;
+      tour.walk.hidden = hidden;
+      tour.diff.hidden = hidden;
+    }
+    walkPane.scrollTop = 0;
+    diffPane.scrollTop = 0;
+    updateReviewed();
+    updateAttention();
+  });
+}
+
 function main() {
   bindPaneDivider();
-  var label = DATA.rangeLabel || DATA.range;
-  document.title = label ? (DATA.title + " — " + label) : DATA.title;
+  var entries = pageData.tours || [pageData];
+  var multiple = entries.length > 1;
+  walkPane.textContent = "";
+  diffPane.textContent = "";
+  tours = entries.map(function (data, index) {
+    return renderTour(data, multiple ? "tour-" + (index + 1) + "-" : "");
+  });
   var chip = document.getElementById("range-chip");
-  chip.textContent = label || "";
-  chip.title = DATA.range && DATA.range !== label ? label + "\n" + DATA.range : label || "";
+  if (multiple) {
+    chip.hidden = true;
+    document.title = "Diff walkthrough — " + tours.length + " diffs";
+    setupTourPicker();
+  } else {
+    var data = entries[0];
+    var label = data.rangeLabel || data.range;
+    document.title = label ? (data.title + " — " + label) : data.title;
+    chip.textContent = label || "";
+    chip.title = data.range && data.range !== label ? label + "\n" + data.range : label || "";
+    if (!sectionById.has("intro") && sectionById.has("@intro")) {
+      sectionById.set("intro", sectionById.get("@intro"));
+    }
+  }
   document.getElementById("clear-reviewed").addEventListener("click", clearReviewed);
-  renderWalk();
-  drawDiff();
-  wrappers = diffReady ? bindFiles(DATA.files || []) : new Array((DATA.files || []).length);
-  var i;
-  lineMaps = [];
-  for (i = 0; i < (DATA.files || []).length; i += 1) {
-    addCopyPath(wrappers[i], DATA.files[i]);
-    addFileSummary(wrappers[i], DATA.files[i].summary);
-    lineMaps.push(wrappers[i] ? indexWrapper(wrappers[i]) : new Map());
-  }
-  for (i = 0; i < sections.length; i += 1) {
-    annotate(sections[i]);
-  }
   addBadges();
+  updateReviewed();
   updateAttention();
   walkPane.addEventListener("click", onWalkClick);
   var params = new URLSearchParams(window.location.search);
   if (params.get("autotest") === "1") {
-    runAutotest();
+    runAutotest(tours[0]);
   } else {
     var initial = initialSectionId();
     if (initial) {
-      var section = sectionById[initial];
+      var section = sectionById.get(initial);
       activate(section, section.primary, true, true, true);
     }
   }

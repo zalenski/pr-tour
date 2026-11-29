@@ -225,6 +225,45 @@ class CliTests(unittest.TestCase):
             self.assertEqual(side_payload["rangeLabel"], "main ... feature/demo")
             self.assertIn("src/Demo.java", [file["new"] for file in side_payload["files"]])
 
+    def test_render_stack_keeps_each_diff_and_its_citations_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._init_repo(repo)
+            self._git(repo, "switch", "-c", "feature/caller")
+            demo = repo / "src" / "Demo.java"
+            demo.write_text(demo.read_text().replace("line 10 changed", "line 10 changed again"))
+            self._git(repo, "commit", "--no-gpg-sign", "-am", "next")
+
+            first = repo / "first.md"
+            second = repo / "second.md"
+            first.write_text("# First\n\n## Parser change\n\n`src/Demo.java:10`\n")
+            second.write_text("# Second\n\n## Parser change\n\n`src/Demo.java:10`\n")
+            out = repo / "stack.html"
+            command = [
+                str(SCRIPT), "render", "--repo", str(repo), "--no-open", "--out", str(out),
+                "--range", "main...feature/demo", "--walkthrough", str(first),
+                "--range", "feature/demo...feature/caller",
+            ]
+            incomplete = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(incomplete.returncode, 2)
+            self.assertIn("one --walkthrough for each --range", incomplete.stderr)
+            self.assertFalse(out.exists())
+
+            subprocess.run(command + ["--walkthrough", str(second)], capture_output=True, text=True, check=True)
+            html = out.read_text(encoding="utf-8")
+            match = re.search(r'<script type="application/json" id="walk-data">(.*?)</script>', html, re.DOTALL)
+            first_tour, second_tour = json.loads(match.group(1))["tours"]
+            self.assertEqual([first_tour["title"], second_tour["title"]], ["First", "Second"])
+            self.assertIn("+line 10 changed\n", first_tour["diff"])
+            self.assertIn("+line 10 changed again\n", second_tour["diff"])
+            self.assertNotEqual(first_tour["storageKey"], second_tour["storageKey"])
+            for tour in (first_tour, second_tour):
+                section = tour["sections"][0]
+                self.assertEqual(section["id"], "parser-change")
+                ref = section["refs"][0]
+                self.assertEqual(ref["status"], "ok")
+                self.assertEqual(tour["files"][ref["fileIndex"]]["new"], "src/Demo.java")
+
     def test_example_commit_resolves(self):
         probe = subprocess.run(
             ["git", "-C", str(REPO), "cat-file", "-e", f"{EXAMPLE_SHA}^{{commit}}"],

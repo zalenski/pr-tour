@@ -35,6 +35,18 @@ The range is passed to `git diff -U3` (three lines of context, so the result doe
 
 Citations that are not in the diff are printed as `warning:` lines and shown in yellow on the page. The HTML file is still written.
 
+## Stacked PRs
+
+Repeat `--range` and `--walkthrough` in the order you want to review them.
+
+```bash
+./pr-tour render \
+  --range main...parser --walkthrough parser.md \
+  --range parser...caller --walkthrough caller.md
+```
+
+One page shows the walkthroughs on the left and the diffs on the right. Use the menu to show all diffs or focus on one. Each walkthrough links to its own diff.
+
 ## Use with a coding agent
 
 Add the `pr-tour` checkout directory to the agent shell's `PATH`. Start the agent in the project you want to review and give it a request like this.
@@ -49,7 +61,7 @@ For a *Winnie-the-Pooh*-inspired tour, ask for a light storybook touch in the ch
 
 When you regenerate a walkthrough with the same range and section headings, a section stays checked if its citations still point to the same hunk content. A change to an added, removed, or context line anywhere in a cited hunk reopens that section. A whole-file citation tracks the file's entire patch. The first time you regenerate with this version, sections checked by older viewers start unchecked.
 
-Uncheck a section to review it again, or click **Clear review marks** beside the reviewed count to reset all sections in the current walkthrough.
+Uncheck a section to review it again, or click **Clear review marks** beside the reviewed count to reset the walkthroughs currently shown.
 
 ## Walkthrough format
 

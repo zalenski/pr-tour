@@ -23,6 +23,8 @@ Use `--repo PATH` when the git working tree is not the current directory. The di
 
 Rendering opens the viewer by default. Use that behavior when the user asks to see the tour and the session has desktop access. If the user wants only the HTML file or the session has no desktop access, add `--no-open` and give the user the generated HTML path.
 
+For stacked PRs, write one walkthrough per diff. Use one render command with a repeated `--range RANGE --walkthrough FILE` pair for each diff, in the order the user wants to review them. Cite only the diff that belongs to each walkthrough.
+
 ## Document shape
 
 ```markdown

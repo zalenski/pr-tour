@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import subprocess
 import sys
 import webbrowser
+from collections import Counter
 from pathlib import Path
 
 from .render import build_payload, render_html
@@ -96,7 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Write a GitHub-style diff beside a markdown walkthrough and open it "
             "in the default browser. References use new-side line numbers, for "
-            "example path/File.java:120-140."
+            "example path/File.java:120-140. Repeat the --range and --walkthrough "
+            "pair to include multiple diffs on one page."
         ),
     )
     commands.add_parser(
@@ -107,13 +110,18 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument(
         "--range",
         required=True,
+        action="append",
         dest="range_spec",
-        help="Revision range passed to git diff, such as main...HEAD or COMMIT^..COMMIT.",
+        help="Revision range passed to git diff, such as main...HEAD or COMMIT^..COMMIT. Repeat for multiple diffs.",
     )
     render.add_argument(
         "--walkthrough",
         required=True,
-        help="Markdown file whose ## sections cite files and line ranges.",
+        action="append",
+        help=(
+            "Markdown file whose ## sections cite files and line ranges. "
+            "For multiple diffs, provide one --walkthrough per --range."
+        ),
     )
     render.add_argument(
         "--repo",
@@ -138,10 +146,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def build_tour(repo: Path, range_spec: str, walkthrough_path: Path, output_format: str) -> dict:
+    if not walkthrough_path.is_file():
+        die(f"walkthrough not found: {walkthrough_path}")
+    try:
+        markdown = walkthrough_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        die(f"could not read {walkthrough_path}: {exc}")
+    payload = build_payload(git_diff(repo, range_spec), markdown, range_spec, output_format)
+    payload["rangeLabel"] = diff_label(repo, range_spec)
+    return payload
+
+
+def distinguish_review_keys(tours: list[dict], walkthroughs: list[Path]) -> None:
+    counts = Counter(tour["storageKey"] for tour in tours)
+    occurrences: Counter[str] = Counter()
+    for tour, walkthrough in zip(tours, walkthroughs):
+        key = tour["storageKey"]
+        if counts[key] > 1:
+            # Keep the identity of different notes stable when the stack is reordered.
+            path_hash = hashlib.sha256(str(walkthrough.resolve()).encode("utf-8")).hexdigest()[:16]
+            distinct_key = f"{key}:{path_hash}"
+            occurrences[distinct_key] += 1
+            tour["storageKey"] = f"{distinct_key}:{occurrences[distinct_key]}"
+
+
 def main(argv: list[str] | None = None) -> None:
     if argv is None:
         argv = sys.argv[1:]
-    args = build_parser().parse_args(argv or ["--help"])
+    parser = build_parser()
+    args = parser.parse_args(argv or ["--help"])
 
     if args.command == "prompt":
         prompt_path = Path(__file__).resolve().parent.parent / "WALKTHROUGH_PROMPT.md"
@@ -152,31 +186,32 @@ def main(argv: list[str] | None = None) -> None:
         print(prompt, end="")
         return
 
-    walkthrough_path = Path(args.walkthrough)
-    if not walkthrough_path.is_file():
-        die(f"walkthrough not found: {walkthrough_path}")
-    try:
-        markdown = walkthrough_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        die(f"could not read {walkthrough_path}: {exc}")
+    if len(args.range_spec) != len(args.walkthrough):
+        parser.error("provide one --walkthrough for each --range")
     repo = Path(args.repo).expanduser().resolve()
-    diff_text = git_diff(repo, args.range_spec)
     output_format = "side-by-side" if args.side_by_side else "line-by-line"
-    payload = build_payload(diff_text, markdown, args.range_spec, output_format)
-    payload["rangeLabel"] = diff_label(repo, args.range_spec)
+    walkthroughs = [Path(path) for path in args.walkthrough]
+    tours = [
+        build_tour(repo, range_spec, walkthrough, output_format)
+        for range_spec, walkthrough in zip(args.range_spec, walkthroughs)
+    ]
+    distinguish_review_keys(tours, walkthroughs)
+    payload = tours[0] if len(tours) == 1 else {"tours": tours}
     out = Path(args.out).expanduser()
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(render_html(payload), encoding="utf-8")
     except OSError as exc:
         die(f"could not write {out}: {exc}")
-    ref_count = len(payload["introRefs"]) + sum(len(section["refs"]) for section in payload["sections"])
     print(f"Wrote {out.resolve()}")
-    print(
-        f"{len(payload['sections'])} section(s), {ref_count} reference(s), "
-        f"{len(payload['warnings'])} warning(s)."
-    )
-    for warning in payload["warnings"]:
-        print(f"warning: {warning}", file=sys.stderr)
+    for tour in tours:
+        ref_count = len(tour["introRefs"]) + sum(len(section["refs"]) for section in tour["sections"])
+        label = f"{tour['rangeLabel']}: " if len(tours) > 1 else ""
+        print(
+            f"{label}{len(tour['sections'])} section(s), {ref_count} reference(s), "
+            f"{len(tour['warnings'])} warning(s)."
+        )
+        for warning in tour["warnings"]:
+            print(f"warning: {label}{warning}", file=sys.stderr)
     if not args.no_open:
         open_browser(out)
