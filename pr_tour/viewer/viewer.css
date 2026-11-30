@@ -88,6 +88,17 @@
   }
   .panes:has(.is-dragging) { cursor: col-resize; user-select: none; }
   .diff-pane { flex: 1 1 auto; background: var(--soft); padding: 12px 12px 90vh; }
+  /* Keep diff2html's gutters in the row layout and below the sticky file headers. */
+  .diff-pane .d2h-file-diff, .diff-pane .d2h-file-side-diff { isolation: isolate; }
+  .diff-pane .d2h-code-linenumber, .diff-pane .d2h-code-side-linenumber {
+    display: table-cell;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .diff-pane .d2h-code-linenumber { min-width: 7.5em; }
+  .diff-pane .d2h-code-side-linenumber { min-width: 4em; }
+  .diff-pane .d2h-code-line, .diff-pane .d2h-code-side-line { padding-left: 0.5em; }
   .walk-step:not([hidden]) ~ .walk-step:not([hidden]),
   .diff-step:not([hidden]) ~ .diff-step:not([hidden]) {
     margin-top: 32px;
