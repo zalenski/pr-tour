@@ -3,6 +3,8 @@ A guided, explained walkthrough of pull request diffs.
 
 A local viewer for reading a git diff with an annotated walkthrough. The notes stay on the left and the full diff stays on the right. Each column scrolls on its own. Clicking a section, or a citation in the notes, jumps to that file and line range in the diff and highlights it. A numbered marker in the diff jumps back to the section that explains it. Each section has a reviewed checkbox, stored in `localStorage`.
 
+A live demo of pr-tour touring its own recent work is published at [zalenski.github.io/pr-tour](https://zalenski.github.io/pr-tour/). The walkthrough sources are in [examples/pages-demo](examples/pages-demo/).
+
 Run the tool directly from a checkout.
 
 ## Requirements
