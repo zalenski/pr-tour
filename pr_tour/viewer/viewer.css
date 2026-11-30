@@ -222,18 +222,80 @@
     overflow-wrap: anywhere;
   }
   .copy-path {
+    --copy-surface: var(--soft);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
     flex: 0 0 auto;
-    margin-left: auto;
+    width: 28px;
+    height: 28px;
+    margin-inline-start: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .copy-path:hover, .copy-path:focus-visible {
+    --copy-surface: var(--blue-soft);
+    background: var(--copy-surface);
+    color: var(--blue);
+  }
+  .copy-path-icon { position: relative; width: 14px; height: 14px; }
+  .copy-path-icon::before, .copy-path-icon::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 9px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+  }
+  .copy-path-icon::before { top: 0; left: 0; }
+  .copy-path-icon::after { right: 0; bottom: 0; background: var(--copy-surface); }
+  .copy-path[data-copy-state="copied"] { color: var(--green); }
+  .copy-path[data-copy-state="copied"] .copy-path-icon::before { display: none; }
+  .copy-path[data-copy-state="copied"] .copy-path-icon::after {
+    top: 1px;
+    right: 4px;
+    width: 5px;
+    height: 10px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    border-radius: 0;
+    background: transparent;
+    transform: rotate(45deg);
+  }
+  .copy-path-tooltip {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
     padding: 4px 8px;
+    border-radius: 5px;
+    background: var(--ink);
+    color: var(--canvas);
+    font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    white-space: nowrap;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .copy-path:hover .copy-path-tooltip, .copy-path:focus-visible .copy-path-tooltip,
+  .copy-path[data-copy-state="copied"] .copy-path-tooltip {
+    visibility: visible;
+  }
+  .copy-path-fallback {
+    display: block;
+    width: calc(100% - 24px);
+    margin: 8px 12px;
+    padding: 4px 7px;
     border: 1px solid var(--line);
     border-radius: 5px;
     background: var(--canvas);
     color: var(--ink);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
+    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  .copy-path:hover { background: var(--blue-soft); }
   .diff-file-summary {
     margin: 0;
     padding: 8px 12px;

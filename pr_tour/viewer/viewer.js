@@ -648,31 +648,62 @@ function addFileSummary(wrapper, summary) {
 
 function addCopyPath(wrapper, file) {
   var header = wrapper && wrapper.querySelector(".d2h-file-header");
+  var name = header && header.querySelector(".d2h-file-name");
   var path = file.deleted ? file.old : file.new;
-  if (!header || !path || path === "/dev/null") {
+  if (!name || !path || path === "/dev/null") {
     return;
   }
   var button = document.createElement("button");
   button.type = "button";
   button.className = "copy-path";
-  button.textContent = "Copy path";
-  button.title = path;
-  button.setAttribute("aria-label", "Copy path: " + path);
+  var icon = document.createElement("span");
+  icon.className = "copy-path-icon";
+  icon.setAttribute("aria-hidden", "true");
+  var tooltip = document.createElement("span");
+  tooltip.className = "copy-path-tooltip";
+  tooltip.setAttribute("aria-hidden", "true");
+  button.append(icon, tooltip);
+  button.setAttribute("aria-live", "polite");
+  var copyLabel = "Copy path";
+  function setStatus(state, label) {
+    button.dataset.copyState = state;
+    button.setAttribute("aria-label", label);
+    tooltip.textContent = label;
+  }
+  setStatus("idle", copyLabel);
+
+  var field;
   var reset;
   button.addEventListener("click", async function () {
+    clearTimeout(reset);
+    setStatus("pending", "Copying…");
     try {
       await navigator.clipboard.writeText(path);
     } catch {
-      window.prompt("Copy file path", path);
+      if (!field) {
+        field = document.createElement("textarea");
+        field.className = "copy-path-fallback";
+        field.rows = 1;
+        field.readOnly = true;
+        field.value = path;
+        field.setAttribute("aria-label", "File path selected for manual copying");
+        header.after(field);
+      }
+      field.focus({preventScroll: true});
+      field.select();
+      setStatus("manual", "Path selected");
       return;
     }
-    button.textContent = "Copied";
-    clearTimeout(reset);
+    if (field) {
+      field.remove();
+      field = null;
+    }
+    setStatus("copied", "Copied ✂︎");
     reset = setTimeout(function () {
-      button.textContent = "Copy path";
-    }, 1500);
+      setStatus("idle", copyLabel);
+    }, 3000);
   });
-  header.appendChild(button);
+  name.after(button);
 }
 
 function annotate(section, wrappers, lineMaps) {
