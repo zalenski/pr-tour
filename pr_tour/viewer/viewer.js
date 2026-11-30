@@ -72,41 +72,42 @@ function saveState(storageKey, state) {
   }
 }
 
+function showReviewState(article, checked) {
+  for (var box of article.querySelectorAll(".walk-reviewed")) {
+    box.checked = checked;
+  }
+  article.classList.toggle("is-reviewed", checked);
+}
+
 function clearReviewed() {
   for (var tour of tours) {
     if (tour.walk.hidden) {
       continue;
     }
     saveState(tour.data.storageKey, {});
-    for (var box of tour.walk.querySelectorAll(".walk-reviewed:checked")) {
-      box.checked = false;
-      box.closest(".walk-section").classList.remove("is-reviewed");
+    for (var article of tour.walk.querySelectorAll(".walk-section.is-reviewed")) {
+      showReviewState(article, false);
     }
   }
   updateReviewed();
 }
 
 function updateReviewed() {
-  var boxes = walkPane.querySelectorAll(".walk-step:not([hidden]) .walk-reviewed");
-  var done = 0;
-  var index;
-  for (index = 0; index < boxes.length; index += 1) {
-    if (boxes[index].checked) {
-      done += 1;
-    }
-  }
+  var selector = ".walk-step:not([hidden]) .walk-section";
+  var total = walkPane.querySelectorAll(selector).length;
+  var done = walkPane.querySelectorAll(selector + ".is-reviewed").length;
   var el = document.getElementById("reviewed-count");
   var clear = document.getElementById("clear-reviewed");
-  clear.hidden = !boxes.length;
+  clear.hidden = !total;
   clear.disabled = !done && !tours.some(function (tour) {
     return !tour.walk.hidden && Object.keys(loadState(tour.data.storageKey)).length;
   });
-  if (!boxes.length) {
+  if (!total) {
     el.hidden = true;
     return;
   }
   el.hidden = false;
-  el.textContent = "Reviewed " + done + "/" + boxes.length;
+  el.textContent = "Reviewed " + done + "/" + total;
 }
 
 function updateAttention() {
@@ -328,21 +329,22 @@ function renderMarkdown(src, refs, cursor, sectionId) {
   return html.join("\n");
 }
 
-function bindReview(section, input, article, storageKey) {
+function bindReview(section, article, storageKey) {
   var state = loadState(storageKey);
-  if (state[section.id] === section.reviewFingerprint) {
-    input.checked = true;
-    article.classList.add("is-reviewed");
-  }
-  input.addEventListener("change", function () {
+  showReviewState(article, state[section.id] === section.reviewFingerprint);
+  article.addEventListener("change", function (event) {
+    if (!event.target.matches(".walk-reviewed")) {
+      return;
+    }
+    var checked = event.target.checked;
     var current = loadState(storageKey);
-    if (input.checked) {
+    if (checked) {
       current[section.id] = section.reviewFingerprint;
     } else {
       delete current[section.id];
     }
     saveState(storageKey, current);
-    article.classList.toggle("is-reviewed", input.checked);
+    showReviewState(article, checked);
     updateReviewed();
   });
 }
@@ -432,9 +434,13 @@ function renderWalk(tour) {
     body.className = "walk-body";
     var cursor = {n: 0};
     body.innerHTML = renderMarkdown(source.markdown || "", source.refs || [], cursor, id);
+    var footer = document.createElement("label");
+    footer.className = "walk-review-end";
+    footer.append(input.cloneNode(), "Reviewed");
     article.appendChild(head);
     article.appendChild(warnings);
     article.appendChild(body);
+    article.appendChild(footer);
     tour.walk.appendChild(article);
     var section = {
       id: id,
@@ -451,7 +457,7 @@ function renderWalk(tour) {
       renderedRefs: cursor.n
     };
     tour.sections.push(section);
-    bindReview(source, input, article, data.storageKey);
+    bindReview(source, article, data.storageKey);
   }
 }
 

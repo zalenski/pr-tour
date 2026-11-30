@@ -125,6 +125,17 @@
   .walk-section-head { display: flex; gap: 10px; align-items: flex-start; }
   .walk-section-head h2 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; flex: 1; }
   .walk-reviewed { accent-color: var(--green); width: 16px; height: 16px; margin: 3px 0 0; flex: 0 0 auto; }
+  .walk-review-end {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 0 auto;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .walk-review-end .walk-reviewed { margin: 0; }
   .walk-jump {
     display: flex;
     gap: 8px;
