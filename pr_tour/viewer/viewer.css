@@ -7,11 +7,19 @@
     --soft: #f6f8fa;
     --blue: #0969da;
     --blue-soft: #ddf4ff;
+    --section-accent: var(--blue);
     --green: #1a7f37;
     --amber: #9a6700;
     --amber-bg: #fff8c5;
     --amber-line: #d4a72c;
   }
+  [data-section-accent="blue"] { --section-accent: var(--blue); }
+  [data-section-accent="teal"] { --section-accent: #08756a; }
+  [data-section-accent="violet"] { --section-accent: #7047aa; }
+  [data-section-accent="rust"] { --section-accent: #a34a24; }
+  [data-section-accent="rose"] { --section-accent: #94355e; }
+  [data-section-accent="olive"] { --section-accent: #526520; }
+  [data-section-accent="ochre"] { --section-accent: #785700; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
@@ -153,7 +161,18 @@
   .walk-jump:hover { color: var(--blue); }
   .walk-jump.is-static { cursor: default; }
   .walk-jump.is-static:hover { color: inherit; }
-  .walk-index { color: var(--blue); font-size: 12px; font-weight: 700; min-width: 1.2em; }
+  .walk-index {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    padding: 0 3px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--section-accent) 10%, var(--canvas));
+    color: var(--section-accent);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+  }
   .walk-body, .walk-intro { overflow-wrap: break-word; }
   .walk-body p, .walk-intro p { margin: 8px 0; }
   .walk-body ul, .walk-body ol, .walk-intro ul, .walk-intro ol { margin: 8px 0; padding-left: 1.25em; }
@@ -216,7 +235,7 @@
   .walk-back {
     appearance: none;
     border: 0;
-    background: var(--blue);
+    background: var(--section-accent);
     color: #fff;
     font: 700 10px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     min-width: 16px;
@@ -225,7 +244,7 @@
     border-radius: 999px;
     cursor: pointer;
   }
-  .walk-back:hover { background: #0550ae; }
+  .walk-back:hover { filter: brightness(0.85); }
   .d2h-file-header .walk-backs { margin-right: 8px; }
   #diff .d2h-file-header {
     height: auto;
@@ -333,7 +352,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 6px;
-    border: solid var(--blue);
+    border: solid var(--section-accent);
     border-width: var(--walk-cap-start, 0) 0 var(--walk-cap-end, 0) 2px;
     opacity: 0.7;
     pointer-events: none;

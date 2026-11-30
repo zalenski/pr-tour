@@ -6,6 +6,7 @@ var diffPane = document.getElementById("diff");
 var tours = [];
 var sections = [];
 var sectionById = new Map();
+var SECTION_ACCENTS = ["blue", "teal", "violet", "rust", "rose", "olive", "ochre"];
 
 function escapeHtml(value) {
   return String(value)
@@ -392,6 +393,7 @@ function renderWalk(tour) {
     warningsHost: introWarnings,
     warningTexts: [],
     number: "",
+    accent: "blue",
     primary: null,
     review: false
   };
@@ -402,9 +404,11 @@ function renderWalk(tour) {
   for (index = 0; index < data.sections.length; index += 1) {
     var source = data.sections[index];
     var id = tour.prefix + source.id;
+    var accent = SECTION_ACCENTS[index % SECTION_ACCENTS.length];
     var article = document.createElement("article");
     article.className = "walk-section";
     article.id = "section-" + id;
+    article.dataset.sectionAccent = accent;
     var head = document.createElement("div");
     head.className = "walk-section-head";
     var input = document.createElement("input");
@@ -452,6 +456,7 @@ function renderWalk(tour) {
       warningsHost: warnings,
       warningTexts: [],
       number: String(index + 1),
+      accent: accent,
       primary: null,
       review: true,
       renderedRefs: cursor.n
@@ -893,6 +898,7 @@ function makeBadge(section, ref) {
   var button = document.createElement("button");
   button.type = "button";
   button.className = "walk-back";
+  button.dataset.sectionAccent = section.accent;
   button.textContent = section.number || "i";
   button.title = "Walkthrough: " + section.title;
   button.setAttribute("data-section-id", section.id);
@@ -909,7 +915,7 @@ function makeBadge(section, ref) {
   return button;
 }
 
-function markCoverage(rows) {
+function markCoverage(rows, accent) {
   var uncovered = rows.map(function (row) {
     return row.tr;
   }).filter(function (row) {
@@ -918,6 +924,7 @@ function markCoverage(rows) {
   for (var i = 0; i < uncovered.length; i += 1) {
     var row = uncovered[i];
     row.classList.add("walk-covered");
+    row.dataset.sectionAccent = accent;
     row.classList.toggle("walk-covered-start", row.previousElementSibling !== uncovered[i - 1]);
     row.classList.toggle("walk-covered-end", row.nextElementSibling !== uncovered[i + 1]);
   }
@@ -933,7 +940,7 @@ function addDiffMarkers() {
       var button = makeBadge(section, ref);
       if (ref.jump === "lines" && ref.rows && ref.rows.length) {
         if (section.review) {
-          markCoverage(ref.rows);
+          markCoverage(ref.rows, section.accent);
         }
         var line = ref.rows[0].tr.querySelector(".d2h-code-side-line, .d2h-code-line");
         if (!line) {
