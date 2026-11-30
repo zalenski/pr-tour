@@ -31,7 +31,11 @@
   .app { height: 100%; display: flex; flex-direction: column; min-height: 0; }
   .page-header {
     flex: 0 0 auto;
-    max-height: 34vh;
+    overflow: clip;
+  }
+  .page-header.is-resuming { transition: height 160ms ease-out; }
+  .page-header-content {
+    max-height: 50vh;
     overflow: auto;
     padding: 14px 20px;
     border-bottom: 1px solid var(--line);
@@ -42,6 +46,18 @@
   .page-header p { margin: 4px 0 0; }
   .page-header a { color: var(--blue); text-underline-offset: 3px; }
   .page-header pre { overflow: auto; }
+  .page-header-toggle {
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--canvas);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .page-header-toggle:hover { color: var(--ink); border-color: var(--muted); }
   .topbar {
     flex: 0 0 auto;
     display: flex;

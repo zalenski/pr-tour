@@ -1244,6 +1244,91 @@ function setupTourPicker() {
   });
 }
 
+function bindPageHeaderVisibility(container) {
+  var content = container.querySelector(".page-header-content");
+  var toggle = document.getElementById("page-header-toggle");
+  var manual = null;
+  var fullHeight = 0;
+  var visibleHeight = 0;
+  var frame = 0;
+  var resuming = false;
+
+  function update() {
+    frame = 0;
+    var scroll = Math.max(0, walkPane.scrollTop, diffPane.scrollTop);
+    var height = Math.max(0, fullHeight - scroll);
+    if (manual) {
+      height = manual.show ? fullHeight : 0;
+    } else if (container.contains(document.activeElement)) {
+      height = fullHeight;
+    }
+    if (height !== visibleHeight) {
+      if (resuming && scrollBehavior(false) === "smooth") {
+        container.classList.add("is-resuming");
+      }
+      visibleHeight = height;
+      container.style.height = height + "px";
+      if (manual) {
+        // Resizing the panes can clamp their offsets near the bottom.
+        manual.walkTop = walkPane.scrollTop;
+        manual.diffTop = diffPane.scrollTop;
+      }
+    }
+    resuming = false;
+    var expanded = height > 0;
+    if (toggle.getAttribute("aria-expanded") !== String(expanded)) {
+      container.inert = !expanded;
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.textContent = expanded ? "Hide header" : "Show header";
+    }
+  }
+
+  function scheduleUpdate() {
+    if (!frame) {
+      frame = requestAnimationFrame(update);
+    }
+  }
+
+  function measure() {
+    fullHeight = content.getBoundingClientRect().height;
+    scheduleUpdate();
+  }
+
+  function onPaneScroll(event) {
+    var pane = event.currentTarget;
+    var key = pane === walkPane ? "walkTop" : "diffTop";
+    var top = pane.scrollTop;
+    if (manual && top !== manual[key]) {
+      if (manual.show || top < manual[key]) {
+        manual = null;
+        resuming = true;
+      } else {
+        manual[key] = top;
+      }
+    }
+    scheduleUpdate();
+  }
+
+  new ResizeObserver(measure).observe(content);
+  walkPane.addEventListener("scroll", onPaneScroll, {passive: true});
+  diffPane.addEventListener("scroll", onPaneScroll, {passive: true});
+  container.addEventListener("focusin", scheduleUpdate);
+  container.addEventListener("focusout", scheduleUpdate);
+  container.addEventListener("transitionend", function (event) {
+    if (event.target === container && event.propertyName === "height") {
+      container.classList.remove("is-resuming");
+    }
+  });
+  toggle.addEventListener("click", function () {
+    container.classList.remove("is-resuming");
+    resuming = false;
+    manual = {show: visibleHeight === 0, walkTop: walkPane.scrollTop, diffTop: diffPane.scrollTop};
+    scheduleUpdate();
+  });
+  measure();
+  toggle.hidden = false;
+}
+
 function renderPageHeader(header) {
   if (!header || (!header.title && !header.markdown)) {
     return;
@@ -1255,7 +1340,9 @@ function renderPageHeader(header) {
     document.title = header.title;
   }
   document.getElementById("page-header-body").innerHTML = renderMarkdown(header.markdown, [], {n: 0}, "");
-  document.getElementById("page-header").hidden = false;
+  var container = document.getElementById("page-header");
+  container.hidden = false;
+  bindPageHeaderVisibility(container);
 }
 
 function main() {

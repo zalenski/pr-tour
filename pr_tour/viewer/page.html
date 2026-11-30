@@ -11,8 +11,10 @@
 <body>
 <div class="app">
   <header class="page-header" id="page-header" hidden>
-    <h1 id="page-heading" hidden></h1>
-    <div id="page-header-body"></div>
+    <div class="page-header-content">
+      <h1 id="page-heading" hidden></h1>
+      <div id="page-header-body"></div>
+    </div>
   </header>
   <header class="topbar">
     <div class="topbar-title">
@@ -23,6 +25,8 @@
       </select>
     </div>
     <div class="topbar-meta">
+      <button type="button" class="page-header-toggle" id="page-header-toggle"
+              aria-controls="page-header" hidden>Hide header</button>
       <span class="attention" id="attention" hidden></span>
       <span class="reviewed-count" id="reviewed-count"></span>
       <button type="button" id="clear-reviewed" hidden>Clear review marks</button>
