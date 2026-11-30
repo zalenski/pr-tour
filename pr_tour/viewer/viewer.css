@@ -328,6 +328,18 @@
     font-size: 13px;
     overflow-wrap: anywhere;
   }
+  .walk-covered > :is(.d2h-code-linenumber, .d2h-code-side-linenumber)::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 6px;
+    border: solid var(--blue);
+    border-width: var(--walk-cap-start, 0) 0 var(--walk-cap-end, 0) 2px;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .walk-covered-start { --walk-cap-start: 2px; }
+  .walk-covered-end { --walk-cap-end: 2px; }
   tr.walk-hit > td { box-shadow: inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }
   tr.walk-hit-start > td { box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.2); }
   tr.walk-hit-end > td { box-shadow: inset 0 -2px 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.16); }

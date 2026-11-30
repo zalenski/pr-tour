@@ -909,7 +909,21 @@ function makeBadge(section, ref) {
   return button;
 }
 
-function addBadges() {
+function markCoverage(rows) {
+  var uncovered = rows.map(function (row) {
+    return row.tr;
+  }).filter(function (row) {
+    return !row.classList.contains("walk-covered");
+  });
+  for (var i = 0; i < uncovered.length; i += 1) {
+    var row = uncovered[i];
+    row.classList.add("walk-covered");
+    row.classList.toggle("walk-covered-start", row.previousElementSibling !== uncovered[i - 1]);
+    row.classList.toggle("walk-covered-end", row.nextElementSibling !== uncovered[i + 1]);
+  }
+}
+
+function addDiffMarkers() {
   var s;
   for (s = 0; s < sections.length; s += 1) {
     var section = sections[s];
@@ -918,6 +932,9 @@ function addBadges() {
       var ref = section.refs[r];
       var button = makeBadge(section, ref);
       if (ref.jump === "lines" && ref.rows && ref.rows.length) {
+        if (section.review) {
+          markCoverage(ref.rows);
+        }
         var line = ref.rows[0].tr.querySelector(".d2h-code-side-line, .d2h-code-line");
         if (!line) {
           continue;
@@ -1245,7 +1262,7 @@ function main() {
     }
   }
   document.getElementById("clear-reviewed").addEventListener("click", clearReviewed);
-  addBadges();
+  addDiffMarkers();
   updateReviewed();
   updateAttention();
   walkPane.addEventListener("click", onWalkClick);
