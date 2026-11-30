@@ -1,1 +1,1 @@
-NAME = "Ada"
+NAME = "Ada Lovelace"

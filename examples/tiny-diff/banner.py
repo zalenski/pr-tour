@@ -1,2 +1,2 @@
 def frame(text):
-    return text
+    return "* " + text + " *"
