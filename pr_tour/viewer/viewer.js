@@ -480,7 +480,7 @@ function drawDiff(tour, host) {
       drawFileList: true,
       fileListToggle: true,
       fileListStartVisible: true,
-      fileContentToggle: true,
+      fileContentToggle: false,
       matching: "lines",
       outputFormat: tour.data.outputFormat || "line-by-line",
       highlight: true,
@@ -776,23 +776,52 @@ function clearHighlights() {
   }
 }
 
-function expandWrapper(wrapper) {
+function setFileExpanded(wrapper, expanded) {
   if (!wrapper) {
     return;
   }
-  var bodies = wrapper.querySelectorAll(".d2h-files-diff.d2h-d-none, .d2h-file-diff.d2h-d-none");
-  var i;
-  for (i = 0; i < bodies.length; i += 1) {
-    bodies[i].classList.remove("d2h-d-none");
+  var content = wrapper.querySelector(".d2h-file-diff, .d2h-files-diff");
+  if (content) {
+    content.classList.toggle("d2h-d-none", !expanded);
   }
+  var button = wrapper.querySelector(".file-toggle");
+  if (button) {
+    button.setAttribute("aria-expanded", String(expanded));
+    button.title = expanded ? "Collapse diff" : "Expand diff";
+    button.setAttribute("aria-label", button.title);
+  }
+}
+
+function bindFileControls(wrapper) {
   var label = wrapper.querySelector(".d2h-file-collapse");
-  if (label) {
-    label.classList.remove("d2h-selected");
-  }
   var input = wrapper.querySelector(".d2h-file-collapse-input");
-  if (input) {
-    input.checked = false;
+  if (label && input) {
+    label.style.display = "flex";
+    input.addEventListener("change", function () {
+      label.classList.toggle("d2h-selected", input.checked);
+      setFileExpanded(wrapper, !input.checked);
+    });
   }
+
+  var icon = wrapper.querySelector(".d2h-file-header .d2h-file-name-wrapper svg");
+  var content = wrapper.querySelector(".d2h-file-diff, .d2h-files-diff");
+  if (!icon || !content) {
+    return;
+  }
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "file-toggle";
+  if (wrapper.id) {
+    content.id = content.id || wrapper.id + "-content";
+    button.setAttribute("aria-controls", content.id);
+  }
+  icon.replaceWith(button);
+  icon.setAttribute("aria-hidden", "true");
+  button.appendChild(icon);
+  button.addEventListener("click", function () {
+    setFileExpanded(wrapper, content.classList.contains("d2h-d-none"));
+  });
+  setFileExpanded(wrapper, !content.classList.contains("d2h-d-none"));
 }
 
 function applyHighlight(ref, scrollDiff, instant) {
@@ -800,7 +829,7 @@ function applyHighlight(ref, scrollDiff, instant) {
   if (!ref || ref.jump === "none") {
     return;
   }
-  expandWrapper(ref.wrapper);
+  setFileExpanded(ref.wrapper, true);
   if (ref.jump === "file") {
     ref.wrapper.classList.add("walk-file-focus");
     if (scrollDiff) {
@@ -1143,6 +1172,9 @@ function renderTour(data, prefix) {
   var ready = drawDiff(tour, host);
   if (ready && prefix) {
     prefixDiffIds(host, prefix);
+  }
+  for (var wrapper of host.querySelectorAll(".d2h-file-wrapper")) {
+    bindFileControls(wrapper);
   }
   var files = data.files || [];
   tour.wrappers = ready ? bindFiles(host, files) : new Array(files.length);

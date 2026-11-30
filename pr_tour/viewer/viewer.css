@@ -221,7 +221,7 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .copy-path {
+  .copy-path, .file-toggle {
     --copy-surface: var(--soft);
     position: relative;
     display: inline-grid;
@@ -229,7 +229,6 @@
     flex: 0 0 auto;
     width: 28px;
     height: 28px;
-    margin-inline-start: 4px;
     padding: 0;
     border: 0;
     border-radius: 5px;
@@ -237,7 +236,10 @@
     color: var(--muted);
     cursor: pointer;
   }
-  .copy-path:hover, .copy-path:focus-visible {
+  .copy-path { margin-inline-start: 4px; }
+  .file-toggle { margin-inline-end: 4px; }
+  .file-toggle svg { margin: 0; }
+  .copy-path:hover, .copy-path:focus-visible, .file-toggle:hover, .file-toggle:focus-visible {
     --copy-surface: var(--blue-soft);
     background: var(--copy-surface);
     color: var(--blue);
@@ -312,7 +314,7 @@
     box-shadow: inset 3px 0 0 #0969da, inset 0 0 0 9999px rgba(9, 105, 218, 0.12);
   }
   .ref-link:focus-visible, .walk-back:focus-visible, .walk-jump:focus-visible,
-  .walk-reviewed:focus-visible, .copy-path:focus-visible {
+  .walk-reviewed:focus-visible, .copy-path:focus-visible, .file-toggle:focus-visible {
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }
