@@ -1,22 +1,24 @@
 # pr-tour
-A guided, explained walkthrough of pull request diffs.
 
-A local viewer for reading a git diff with an annotated walkthrough. The notes stay on the left and the full diff stays on the right. Each column scrolls on its own. Clicking a section, or a citation in the notes, jumps to that file and line range in the diff and highlights it. A numbered marker in the diff jumps back to the section that explains it. Each section has a reviewed checkbox, stored in `localStorage`.
+Review a change with the explanation right beside the diff. Jump straight to the lines each section explains and check it off when you’re done.
 
-A live demo of pr-tour touring its own recent work is published at [zalenski.github.io/pr-tour](https://zalenski.github.io/pr-tour/). The walkthrough sources are in [examples/pages-demo](examples/pages-demo/).
+No Python packages to install. Clone this repo, give your coding agent the path to `pr-tour`, and ask it for a guided tour of a Git diff.
 
-Run the tool directly from a checkout.
+[Try the live demo](https://zalenski.github.io/pr-tour/). The walkthrough sources are in [examples/pages-demo](examples/pages-demo/).
 
-## Requirements
+## Use with a coding agent
 
-- Python 3
-- Git
-- A browser
-- Network access the first time a page loads [diff2html](https://github.com/rtfpessoa/diff2html) from jsDelivr
+Start the agent in the project you want to review and ask it for a tour.
+
+> Run `pr-tour prompt` and follow its instructions. Read the diff for `main...HEAD`, save the walkthrough as `notes.md`, and open it with `pr-tour render --range main...HEAD --walkthrough notes.md`.
+
+Use the path to your checkout's `pr-tour` executable if it isn't on the agent's `PATH`. For a file-only or headless run, add `--no-open` and ask for the generated HTML path.
+
+For a *Winnie-the-Pooh*-inspired tour, ask for a light storybook touch in the chapter headings, like “In which a newline causes rather a lot of trouble.” The rest can be warm and conversational while staying focused on the change.
 
 ## Usage
 
-From the repository root:
+The CLI runs on Python 3 and Git. The browser loads [diff2html](https://github.com/rtfpessoa/diff2html) from jsDelivr.
 
 ```bash
 ./pr-tour render \
@@ -48,16 +50,6 @@ Repeat `--range` and `--walkthrough` in the order you want to review them.
 ```
 
 One page shows the walkthroughs on the left and the diffs on the right. Use the menu to show all diffs or focus on one. Each walkthrough links to its own diff.
-
-## Use with a coding agent
-
-Add the `pr-tour` checkout directory to the agent shell's `PATH`. Start the agent in the project you want to review and give it a request like this.
-
-> Run `pr-tour prompt` and follow its instructions. Read the diff for `main...HEAD`, save the walkthrough as `notes.md`, and open it with `pr-tour render --range main...HEAD --walkthrough notes.md`.
-
-`pr-tour prompt` prints [WALKTHROUGH_PROMPT.md](WALKTHROUGH_PROMPT.md) from any working directory. Replace `main...HEAD` with the range you want to review. For a file-only or headless run, add `--no-open` and ask for the generated HTML path.
-
-For a *Winnie-the-Pooh*-inspired tour, ask for a light storybook touch in the chapter headings, like “In which a newline causes rather a lot of trouble.” The rest can be warm and conversational while staying focused on the change.
 
 ## Review progress
 
@@ -113,3 +105,7 @@ Run the colocated tests from the repository root.
 ```bash
 python3 -m unittest discover -p '*_test.py'
 ```
+
+## License
+
+[MIT](LICENSE)
