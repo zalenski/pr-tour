@@ -165,7 +165,7 @@ function isBlockStart(line) {
 
 function safeUrl(url) {
   var trimmed = String(url || "").trim();
-  if (/^(https?:\/\/|mailto:)/i.test(trimmed)) {
+  if (/^(https?:\/\/|mailto:|\.\.?\/)/i.test(trimmed)) {
     return trimmed;
   }
   return "";
@@ -1244,6 +1244,20 @@ function setupTourPicker() {
   });
 }
 
+function renderPageHeader(header) {
+  if (!header || (!header.title && !header.markdown)) {
+    return;
+  }
+  var heading = document.getElementById("page-heading");
+  heading.textContent = header.title;
+  heading.hidden = !header.title;
+  if (header.title) {
+    document.title = header.title;
+  }
+  document.getElementById("page-header-body").innerHTML = renderMarkdown(header.markdown, [], {n: 0}, "");
+  document.getElementById("page-header").hidden = false;
+}
+
 function main() {
   bindPaneDivider();
   var entries = pageData.tours || [pageData];
@@ -1268,6 +1282,7 @@ function main() {
       sectionById.set("intro", sectionById.get("@intro"));
     }
   }
+  renderPageHeader(pageData.header);
   document.getElementById("clear-reviewed").addEventListener("click", clearReviewed);
   addDiffMarkers();
   updateReviewed();

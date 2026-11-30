@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from .render import build_payload, render_html
+from .walkthrough import parse_header
 
 
 def die(message: str, code: int = 1) -> None:
@@ -124,6 +125,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     render.add_argument(
+        "--header",
+        type=Path,
+        help="Markdown file for a welcome header above the walkthrough and diff.",
+    )
+    render.add_argument(
         "--repo",
         default=".",
         help="Git working tree to diff (default: the current directory).",
@@ -146,13 +152,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def build_tour(repo: Path, range_spec: str, walkthrough_path: Path, output_format: str) -> dict:
-    if not walkthrough_path.is_file():
-        die(f"walkthrough not found: {walkthrough_path}")
+def read_markdown(path: Path, kind: str) -> str:
+    if not path.is_file():
+        die(f"{kind} not found: {path}")
     try:
-        markdown = walkthrough_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        die(f"could not read {walkthrough_path}: {exc}")
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        die(f"could not read {path}: {exc}")
+
+
+def build_tour(repo: Path, range_spec: str, walkthrough_path: Path, output_format: str) -> dict:
+    markdown = read_markdown(walkthrough_path, "walkthrough")
     payload = build_payload(git_diff(repo, range_spec), markdown, range_spec, output_format)
     payload["rangeLabel"] = diff_label(repo, range_spec)
     return payload
@@ -188,6 +198,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if len(args.range_spec) != len(args.walkthrough):
         parser.error("provide one --walkthrough for each --range")
+    header = parse_header(read_markdown(args.header, "header")) if args.header is not None else None
     repo = Path(args.repo).expanduser().resolve()
     output_format = "side-by-side" if args.side_by_side else "line-by-line"
     walkthroughs = [Path(path) for path in args.walkthrough]
@@ -197,6 +208,8 @@ def main(argv: list[str] | None = None) -> None:
     ]
     distinguish_review_keys(tours, walkthroughs)
     payload = tours[0] if len(tours) == 1 else {"tours": tours}
+    if header is not None:
+        payload["header"] = header
     out = Path(args.out).expanduser()
     try:
         out.parent.mkdir(parents=True, exist_ok=True)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from html import escape
 from pathlib import Path
 
 from .citations import resolve_document, warning_lines
@@ -100,10 +102,26 @@ def encode_payload(payload: dict) -> str:
 
 def render_html(payload: dict) -> str:
     template = (VIEWER / "page.html").read_text(encoding="utf-8")
+    header = payload.get("header", {})
+    title = escape(header.get("title") or "Diff walkthrough")
+    meta = ""
+    if header.get("title") or header.get("markdown"):
+        first_paragraph = re.split(r"\n\s*\n", header["markdown"], maxsplit=1)[0]
+        description = escape(" ".join(first_paragraph.split()))
+        meta = (
+            f'<meta name="description" content="{description}">\n'
+            f'<meta property="og:title" content="{title}">\n'
+            f'<meta property="og:description" content="{description}">\n'
+            '<meta property="og:type" content="website">\n'
+            '<meta name="twitter:card" content="summary">\n'
+            f'<meta name="twitter:title" content="{title}">\n'
+            f'<meta name="twitter:description" content="{description}">'
+        )
     return (
         template.replace("@@CSS@@", DIFF2HTML_CSS)
         .replace("@@JS@@", DIFF2HTML_JS)
         .replace("@@VIEWER_CSS@@", (VIEWER / "viewer.css").read_text(encoding="utf-8"))
         .replace("@@VIEWER_JS@@", (VIEWER / "viewer.js").read_text(encoding="utf-8"))
         .replace("@@PAYLOAD@@", encode_payload(payload))
+        .replace("@@PAGE_HEAD@@", f"<title>{title}</title>\n{meta}", 1)
     )

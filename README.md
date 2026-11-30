@@ -30,6 +30,7 @@ The command writes `diff-walkthrough.html` in the current directory and opens it
 
 | Flag | Meaning |
 | --- | --- |
+| `--header FILE` | Markdown welcome header for the whole page. |
 | `--repo PATH` | Working tree to diff. Default: the current directory. |
 | `--side-by-side` | Two-column diff. The default is a single unified column. |
 | `--no-open` | Write the HTML file and do not open a browser. |
@@ -38,6 +39,8 @@ The command writes `diff-walkthrough.html` in the current directory and opens it
 The range is passed to `git diff -U3` (three lines of context, so the result does not depend on your `diff.context` setting). Use `base...head`, `base..head`, or `COMMIT^..COMMIT` for a single commit. `git diff COMMIT` compares the working tree to that commit, which is usually not what you want.
 
 Citations that are not in the diff are printed as `warning:` lines and shown in yellow on the page. The HTML file is still written.
+
+Use `--header welcome.md` to give the whole page a welcome or reading guide. A leading `#` heading sets the page title. Use links starting with `./` to connect local HTML files, as in the [demo header](examples/pages-demo/welcome.md).
 
 ## Stacked PRs
 

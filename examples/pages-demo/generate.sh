@@ -20,6 +20,7 @@ render() {
   dest=$1
   shift
   "$ROOT/pr-tour" render --no-open --repo "$ROOT" "$@" \
+    --header "$HERE/welcome.md" \
     --range "${STACKED}^..${STACKED}" --walkthrough "$HERE/01-stacked-diffs.md" \
     --range "${COPY_PATH}^..${COPY_PATH}" --walkthrough "$HERE/02-copy-path.md" \
     --range "${FILE_ICON}^..${FILE_ICON}" --walkthrough "$HERE/03-file-icon.md" \
@@ -29,6 +30,4 @@ render() {
 
 render "$OUT/index.html"
 render "$OUT/side-by-side.html" --side-by-side
-python3 "$HERE/polish_demo.py" -- "$OUT/index.html"
-python3 "$HERE/polish_demo.py" --side-by-side -- "$OUT/side-by-side.html"
 echo "Demo HTML written to $OUT"

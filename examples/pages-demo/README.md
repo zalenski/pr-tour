@@ -15,4 +15,4 @@ Generate both layouts into an output directory.
 ./examples/pages-demo/generate.sh site
 ```
 
-The script writes a unified `index.html` and `side-by-side.html`. Both pages link to the other layout and to the repository.
+The script passes [welcome.md](welcome.md) to `pr-tour render --header` for both layouts. It writes `index.html` and `side-by-side.html`, with links to both layouts and the repository in the header.
