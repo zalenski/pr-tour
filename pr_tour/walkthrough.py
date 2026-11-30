@@ -81,6 +81,18 @@ def _slugify(text: str) -> str:
     return slug[:60] or "section"
 
 
+def parse_header(markdown: str) -> dict[str, str]:
+    text = markdown.lstrip("\ufeff").strip()
+    first_line, _, body = text.partition("\n")
+    heading = _H1_RE.match(first_line)
+    if heading:
+        return {
+            "title": _TRAILING_HASHES_RE.sub("", heading.group(1).strip()),
+            "markdown": body.strip(),
+        }
+    return {"title": "", "markdown": text}
+
+
 def parse_walkthrough(markdown: str, paths: set[str]) -> dict:
     text = markdown.replace("\r\n", "\n").replace("\r", "\n")
     if text.startswith("\ufeff"):

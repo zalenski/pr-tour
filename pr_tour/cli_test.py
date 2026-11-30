@@ -236,11 +236,13 @@ class CliTests(unittest.TestCase):
 
             first = repo / "first.md"
             second = repo / "second.md"
+            header = repo / "welcome.md"
             first.write_text("# First\n\n## Parser change\n\n`src/Demo.java:10`\n")
             second.write_text("# Second\n\n## Parser change\n\n`src/Demo.java:10`\n")
+            header.write_text('# A <welcome> & "tour"\n\nRead this first.\n\n[Other view](./other.html)\n')
             out = repo / "stack.html"
             command = [
-                str(SCRIPT), "render", "--repo", str(repo), "--no-open", "--out", str(out),
+                str(SCRIPT), "render", "--repo", str(repo), "--header", str(header), "--no-open", "--out", str(out),
                 "--range", "main...feature/demo", "--walkthrough", str(first),
                 "--range", "feature/demo...feature/caller",
             ]
@@ -251,8 +253,15 @@ class CliTests(unittest.TestCase):
 
             subprocess.run(command + ["--walkthrough", str(second)], capture_output=True, text=True, check=True)
             html = out.read_text(encoding="utf-8")
+            self.assertIn("<title>A &lt;welcome&gt; &amp; &quot;tour&quot;</title>", html)
+            self.assertIn('<meta name="description" content="Read this first.">', html)
             match = re.search(r'<script type="application/json" id="walk-data">(.*?)</script>', html, re.DOTALL)
-            first_tour, second_tour = json.loads(match.group(1))["tours"]
+            payload = json.loads(match.group(1))
+            self.assertEqual(payload["header"], {
+                "title": 'A <welcome> & "tour"',
+                "markdown": "Read this first.\n\n[Other view](./other.html)",
+            })
+            first_tour, second_tour = payload["tours"]
             self.assertEqual([first_tour["title"], second_tour["title"]], ["First", "Second"])
             self.assertIn("+line 10 changed\n", first_tour["diff"])
             self.assertIn("+line 10 changed again\n", second_tour["diff"])

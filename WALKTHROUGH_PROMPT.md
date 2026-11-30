@@ -25,6 +25,8 @@ Rendering opens the viewer by default. Use that behavior when the user asks to s
 
 For stacked PRs, write one walkthrough per diff. Use one render command with a repeated `--range RANGE --walkthrough FILE` pair for each diff, in the order the user wants to review them. Cite only the diff that belongs to each walkthrough.
 
+If the user wants a welcome above both panels, pass its Markdown file with `--header FILE`. A leading `#` heading sets the page title.
+
 ## Document shape
 
 ```markdown
