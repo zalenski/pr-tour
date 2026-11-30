@@ -1246,15 +1246,30 @@ function setupTourPicker() {
 
 function bindPageHeaderVisibility(container) {
   var content = container.querySelector(".page-header-content");
+  var app = container.parentElement;
+  var toolbar = app.querySelector(".topbar");
   var toggle = document.getElementById("page-header-toggle");
   var manual = null;
-  var fullHeight = 0;
+  var baseHeight = 0;
+  var addedHeight = 0;
+  var availableHeight = 0;
+  var headerScrollTop = 0;
   var visibleHeight = 0;
   var frame = 0;
   var resuming = false;
 
+  function headerOffset() {
+    return Math.max(0, Math.min(content.scrollTop, content.scrollHeight - content.clientHeight));
+  }
+
   function update() {
     frame = 0;
+    var fullHeight = baseHeight + addedHeight;
+    var maxHeight = addedHeight > 0 ? fullHeight + "px" : "";
+    if (content.style.maxHeight !== maxHeight) {
+      content.style.maxHeight = maxHeight;
+      headerScrollTop = headerOffset();
+    }
     var scroll = Math.max(0, walkPane.scrollTop, diffPane.scrollTop);
     var height = Math.max(0, fullHeight - scroll);
     if (manual) {
@@ -1290,8 +1305,25 @@ function bindPageHeaderVisibility(container) {
   }
 
   function measure() {
-    fullHeight = content.getBoundingClientRect().height;
+    var naturalHeight = content.getBoundingClientRect().height + content.scrollHeight - content.clientHeight;
+    baseHeight = Math.min(naturalHeight, app.clientHeight / 2);
+    availableHeight = Math.max(0, Math.min(naturalHeight, app.clientHeight - toolbar.offsetHeight) - baseHeight);
+    addedHeight = Math.min(addedHeight, availableHeight);
     scheduleUpdate();
+  }
+
+  function resizeHeader(delta) {
+    var height = Math.max(0, Math.min(availableHeight, addedHeight + delta));
+    if (height !== addedHeight) {
+      addedHeight = height;
+      scheduleUpdate();
+    }
+  }
+
+  function onHeaderScroll() {
+    var top = headerOffset();
+    resizeHeader(top - headerScrollTop);
+    headerScrollTop = top;
   }
 
   function onPaneScroll(event) {
@@ -1309,7 +1341,16 @@ function bindPageHeaderVisibility(container) {
     scheduleUpdate();
   }
 
-  new ResizeObserver(measure).observe(content);
+  var observer = new ResizeObserver(measure);
+  observer.observe(content);
+  observer.observe(app);
+  content.addEventListener("scroll", onHeaderScroll, {passive: true});
+  content.addEventListener("wheel", function (event) {
+    if (!event.ctrlKey && addedHeight > 0 && content.scrollTop <= 0 && event.deltaY < -Math.abs(event.deltaX)) {
+      var scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? content.clientHeight : 1;
+      resizeHeader(event.deltaY * scale);
+    }
+  }, {passive: true});
   walkPane.addEventListener("scroll", onPaneScroll, {passive: true});
   diffPane.addEventListener("scroll", onPaneScroll, {passive: true});
   container.addEventListener("focusin", scheduleUpdate);
@@ -1322,6 +1363,7 @@ function bindPageHeaderVisibility(container) {
   toggle.addEventListener("click", function () {
     container.classList.remove("is-resuming");
     resuming = false;
+    addedHeight = 0;
     manual = {show: visibleHeight === 0, walkTop: walkPane.scrollTop, diffTop: diffPane.scrollTop};
     scheduleUpdate();
   });
