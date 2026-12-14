@@ -87,6 +87,15 @@ def open_browser(path: Path) -> None:
         print(f"Could not open a browser. Open this file instead:\n{uri}", file=sys.stderr)
 
 
+class DiffOption(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        options = getattr(namespace, self.dest, None)
+        if options is None:
+            options = []
+            setattr(namespace, self.dest, options)
+        options.append((option_string, values))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pr-tour",
@@ -111,8 +120,9 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument(
         "--range",
         required=True,
-        action="append",
-        dest="range_spec",
+        action=DiffOption,
+        dest="diff_options",
+        metavar="RANGE",
         help="Revision range passed to git diff, such as main...HEAD or COMMIT^..COMMIT. Repeat for multiple diffs.",
     )
     render.add_argument(
@@ -131,8 +141,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     render.add_argument(
         "--repo",
-        default=".",
-        help="Git working tree to diff (default: the current directory).",
+        action=DiffOption,
+        dest="diff_options",
+        metavar="PATH",
+        help=(
+            "Git working tree for the following ranges (default: current directory). "
+            "Place before the first --range and repeat to switch repositories."
+        ),
     )
     render.add_argument(
         "--side-by-side",
@@ -161,10 +176,37 @@ def read_markdown(path: Path, kind: str) -> str:
         die(f"could not read {path}: {exc}")
 
 
-def build_tour(repo: Path, range_spec: str, walkthrough_path: Path, output_format: str) -> dict:
+def repo_ranges(parser: argparse.ArgumentParser, options: list[tuple[str, str]]) -> list[tuple[Path, str]]:
+    if options[0][0] != "--repo" and any(flag == "--repo" for flag, _ in options):
+        parser.error("place the first --repo before the first --range (use --repo . for the current directory)")
+
+    repo = Path.cwd()
+    ranges = []
+    pending_repo = False
+    for flag, value in options:
+        if flag == "--repo":
+            if pending_repo:
+                parser.error("provide at least one --range after each --repo")
+            repo = Path(value).expanduser().resolve()
+            pending_repo = True
+        else:
+            ranges.append((repo, value))
+            pending_repo = False
+    if pending_repo:
+        parser.error("provide at least one --range after each --repo")
+    return ranges
+
+
+def build_tour(
+    repo: Path, range_spec: str, walkthrough_path: Path, output_format: str, *, identify_repo: bool = False
+) -> dict:
     markdown = read_markdown(walkthrough_path, "walkthrough")
     payload = build_payload(git_diff(repo, range_spec), markdown, range_spec, output_format)
     payload["rangeLabel"] = diff_label(repo, range_spec)
+    if identify_repo:
+        payload["rangeLabel"] = f"{repo.name} · {payload['rangeLabel']}"
+        repo_key = hashlib.sha256(bytes(repo)).hexdigest()[:16]
+        payload["storageKey"] += f":{repo_key}"
     return payload
 
 
@@ -196,15 +238,16 @@ def main(argv: list[str] | None = None) -> None:
         print(prompt, end="")
         return
 
-    if len(args.range_spec) != len(args.walkthrough):
+    ranges = repo_ranges(parser, args.diff_options)
+    if len(ranges) != len(args.walkthrough):
         parser.error("provide one --walkthrough for each --range")
     header = parse_header(read_markdown(args.header, "header")) if args.header is not None else None
-    repo = Path(args.repo).expanduser().resolve()
     output_format = "side-by-side" if args.side_by_side else "line-by-line"
     walkthroughs = [Path(path) for path in args.walkthrough]
+    identify_repo = len({repo for repo, _ in ranges}) > 1
     tours = [
-        build_tour(repo, range_spec, walkthrough, output_format)
-        for range_spec, walkthrough in zip(args.range_spec, walkthroughs)
+        build_tour(repo, range_spec, walkthrough, output_format, identify_repo=identify_repo)
+        for (repo, range_spec), walkthrough in zip(ranges, walkthroughs)
     ]
     distinguish_review_keys(tours, walkthroughs)
     payload = tours[0] if len(tours) == 1 else {"tours": tours}

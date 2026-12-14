@@ -31,7 +31,7 @@ The command writes `diff-walkthrough.html` in the current directory and opens it
 | Flag | Meaning |
 | --- | --- |
 | `--header FILE` | Markdown welcome header for the whole page. |
-| `--repo PATH` | Working tree to diff. Default: the current directory. |
+| `--repo PATH` | Working tree for the following ranges. Place before the first `--range`. Default: the current directory. |
 | `--side-by-side` | Two-column diff. The default is a single unified column. |
 | `--no-open` | Write the HTML file and do not open a browser. |
 | `--out FILE` | Output path. Default: `diff-walkthrough.html`. |
@@ -53,6 +53,14 @@ Repeat `--range` and `--walkthrough` in the order you want to review them.
 ```
 
 One page shows the walkthroughs on the left and the diffs on the right. Use the menu to show all diffs or focus on one. Each walkthrough links to its own diff.
+
+Repeat `--repo` to switch repositories within a tour. Each path applies until the next `--repo`. Use `--repo .` if the tour starts in the current repository.
+
+```bash
+pr-tour render \
+  --repo ../api --range main...HEAD --walkthrough api.md \
+  --repo ../web --range main...HEAD --walkthrough web.md
+```
 
 ## Review progress
 

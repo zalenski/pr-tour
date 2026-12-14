@@ -273,6 +273,46 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(ref["status"], "ok")
                 self.assertEqual(tour["files"][ref["fileIndex"]]["new"], "src/Demo.java")
 
+    def test_render_ranges_use_the_preceding_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("api", "web"):
+                repo = root / name
+                repo.mkdir()
+                self._init_repo(repo)
+                demo = repo / "src" / "Demo.java"
+                demo.write_text(demo.read_text().replace("line 10 changed", f"line 10 in {name}"))
+                self._git(repo, "commit", "--no-gpg-sign", "-am", name)
+            (root / "notes.md").write_text("# Tour\n\n## Change\n\n`src/Demo.java:10`\n")
+            command = [str(SCRIPT), "render", "--no-open", "--out", "tour.html"]
+            subprocess.run(
+                command + [
+                    "--repo", "api",
+                    "--range", "main...HEAD", "--walkthrough", "notes.md",
+                    "--range", "main..HEAD", "--walkthrough", "notes.md",
+                    "--repo", "web",
+                    "--range", "main...HEAD", "--walkthrough", "notes.md",
+                ],
+                cwd=root, capture_output=True, text=True, check=True,
+            )
+            html = (root / "tour.html").read_text()
+            match = re.search(r'<script type="application/json" id="walk-data">(.*?)</script>', html, re.DOTALL)
+            tours = json.loads(match.group(1))["tours"]
+            self.assertEqual(len(tours), 3)
+            self.assertEqual(len({tour["storageKey"] for tour in tours}), 3)
+            for tour, name in zip(tours, ("api", "api", "web")):
+                self.assertIn(f"+line 10 in {name}\n", tour["diff"])
+                self.assertTrue(tour["rangeLabel"].startswith(f"{name} · "))
+                self.assertEqual(tour["warnings"], [])
+
+    def test_repo_must_precede_range(self):
+        result = subprocess.run(
+            [str(SCRIPT), "render", "--range", "HEAD", "--walkthrough", "notes.md", "--repo", "."],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("place the first --repo before the first --range", result.stderr)
+
     def test_example_commit_resolves(self):
         probe = subprocess.run(
             ["git", "-C", str(REPO), "cat-file", "-e", f"{EXAMPLE_SHA}^{{commit}}"],
