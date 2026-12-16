@@ -1,5 +1,7 @@
 # pr-tour
 
+[![Walkthrough on the left, diff on the right. The markers read 3, 1, 2.](examples/tiny-diff/screenshot.png)](https://zalenski.github.io/pr-tour/)
+
 Review a change with the explanation right beside the diff. Jump straight to the lines each section explains and check it off when you’re done.
 
 No Python packages to install. Clone this repo, give your coding agent the path to `pr-tour`, and ask it for a guided tour of a Git diff.
